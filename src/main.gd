@@ -1,6 +1,6 @@
 extends Control
 ## ゲームの進行と画面の切り替え。配られた牌を並べる画面から始まり、ステージ（戦闘）と交互に進む。
-## 合間の画面では、手牌の13枚を並べ替えたり拾った牌と入れ替えたりして武器を組み立てる。使わなかった牌は捨てて次のステージへ進む。
+## 合間の画面では、拾った牌を手牌に取り、いらない牌を捨てて13枚に戻し、並べ替えて武器を組み立てる。
 
 ## 持っている牌と、敵が落とす牌の山。どちらもランをやり直すと新しくなる
 var _hand: TileHand
@@ -84,12 +84,14 @@ func _make_intermission() -> Control:
 	_hand_view = HandView.new()
 	_hand_view.name = "HandView"
 	_hand_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_hand_view.changed.connect(func(): _sound.play("equip"))
+	_hand_view.changed.connect(func():
+		_sound.play("equip")
+		_refresh_start_button())
 	_hand_view.denied.connect(func(): _sound.play("deny"))
 	column.add_child(_hand_view)
 	_start_button = _make_button("", _start_stage)
 	_start_button.name = "StartButton"
-	_start_button.custom_minimum_size.y = 72
+	_start_button.custom_minimum_size.y = 64
 	_start_button.add_theme_font_size_override("font_size", 22)
 	_hand_view.add_side_control(_start_button)
 	return background
@@ -147,7 +149,11 @@ func _toggle_pause() -> void:
 
 
 func _start_stage() -> void:
-	_hand.discard_bench()
+	if not _hand.is_ready():
+		_sound.play("deny")
+		_hand_view.show_error()
+		return
+	_hand.clear_leftovers()
 	_intermission.hide()
 	_stage_view.show()
 	_stage_view.start(Stage.new([], randi(), _stage_number, _wall, HandWeapons.list(_hand)), _level, _hand)
@@ -161,7 +167,13 @@ func _show_intermission() -> void:
 	_level_label.text = "レベル %d　（EXP %d / %d）" % [_level.level, _level.exp, _level.exp_to_next()]
 	_hand_view.show_hand(_hand)
 	_start_button.text = "GO\nステージ %d / %d" % [_stage_number, StageRoute.LENGTH]
+	_refresh_start_button()
 	_intermission.show()
+
+
+## 進めないときは暗くする。押せばエラーで理由が分かるよう、無効にはしない。
+func _refresh_start_button() -> void:
+	_start_button.modulate.a = 1.0 if _hand.is_ready() else 0.4
 
 
 ## 決着の演出は StageView が済ませてから finished を出す。

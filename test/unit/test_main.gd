@@ -91,14 +91,14 @@ func _clear_with_loot(loot: String) -> void:
 	main._stage_view.finished.emit(stage)
 
 
-func test_クリアすると拾った牌が控えに並ぶ():
+func test_クリアすると拾った牌が並ぶ():
 	_clear_with_loot("123m")
 
 	assert_eq(main._hand.bench, Tile.parse("123m"))
-	assert_eq(main._hand_view.bench_views().size(), 3)
+	assert_eq(main._hand_view.views(TileHand.Area.BENCH).size(), 3)
 
 
-func test_次のステージに進むと控えの牌は捨てられ手牌は残る():
+func test_次のステージに進むと取らなかった牌は捨てられ手牌は残る():
 	_clear_with_loot("123m")
 	var tiles: Array[int] = main._hand.tiles.duplicate()
 
@@ -111,7 +111,7 @@ func test_次のステージに進むと控えの牌は捨てられ手牌は残�
 func test_入れ替えた手牌が次のステージの武器になる():
 	_clear_with_loot("123m")
 	for i in 3:
-		main._hand_view.drop(TileHand.BENCH + i, i)
+		main._hand_view.drop(TileHand.Area.BENCH, i, TileHand.Area.HAND, i)
 
 	main._start_button.pressed.emit()
 
@@ -119,6 +119,23 @@ func test_入れ替えた手牌が次のステージの武器になる():
 	assert_eq(weapons, [Stage.BASE_WEAPON] + HandWeapons.list(main._hand))
 	assert_almost_eq(weapons[1]["power"], HandWeapons.TYPES["m"]["power"] * HandWeapons.BONUSES["run"], 0.001, "萬子の連番")
 	assert_same(main._stage_view.hand, main._hand, "戦闘中も手牌を表示する")
+
+
+func test_手牌が13枚でないとGOを押しても進めずエラーを出す():
+	_clear_with_loot("123m")
+	main._hand_view.click(TileHand.Area.BENCH, 0)
+
+	main._start_button.pressed.emit()
+
+	assert_true(main._intermission.visible)
+	assert_false(main._stage_view.visible)
+	assert_string_contains(main._hand_view.count_text(), "13枚にしてください")
+	assert_eq(main._hand.bench.size(), 2, "拾った牌は捨てられない")
+
+	main._hand_view.click(TileHand.Area.HAND, 13)
+	main._start_button.pressed.emit()
+
+	assert_true(main._stage_view.visible)
 
 
 func test_山はランを通して同じものを使う():

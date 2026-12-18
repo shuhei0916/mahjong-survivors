@@ -4,16 +4,12 @@ extends RefCounted
 ## ばらばらの3枚でも武器になるがとても弱く、3枚組になるとはっきり強くなる。
 ## 手牌が完成していれば、全部の武器の威力に役の倍率も掛ける。
 
-## 牌の種類 -> 武器の性能。power は組になっていないときの威力。値は仮のもので、遊びながら調整する
+## 牌の種類 -> 武器の特徴と性能。power は組になっていないときの威力。値は仮のもので、遊びながら調整する
 const TYPES := {
-	# 萬子: 遅いが一発が重い
-	"m": {"power": 0.18, "rate": 0.5, "range": 1.0, "count": 1, "pierce": 0},
-	# 筒子: 近くに3発まとめて撃つ
-	"p": {"power": 0.06, "rate": 0.6, "range": 0.8, "count": 3, "pierce": 0},
-	# 索子: 一発は軽いが速い
-	"s": {"power": 0.045, "rate": 2.0, "range": 1.0, "count": 1, "pierce": 0},
-	# 字牌: 遠くまで敵を貫く
-	"z": {"power": 0.135, "rate": 0.5, "range": 1.5, "count": 1, "pierce": 3},
+	"m": {"name": "萬子", "trait": "遅いが一発が重い", "power": 0.18, "rate": 0.5, "range": 1.0, "count": 1, "pierce": 0},
+	"p": {"name": "筒子", "trait": "近くに3発まとめて撃つ", "power": 0.06, "rate": 0.6, "range": 0.8, "count": 3, "pierce": 0},
+	"s": {"name": "索子", "trait": "一発は軽いが速い", "power": 0.045, "rate": 2.0, "range": 1.0, "count": 1, "pierce": 0},
+	"z": {"name": "字牌", "trait": "遠くまで敵を貫く", "power": 0.135, "rate": 0.5, "range": 1.5, "count": 1, "pierce": 3},
 }
 ## 組の種類（MeldFinder.kind_of）-> 威力に掛かる倍率。"" は組になっていないとき
 const BONUSES := {"": 1.0, "run": 7.0, "triplet": 12.0}
@@ -29,7 +25,7 @@ static func list(hand: TileHand) -> Array[Dictionary]:
 ## 枠1つの武器。
 static func of_slot(hand: TileHand, slot: int) -> Dictionary:
 	var tiles := hand.slot_tiles(slot)
-	var suit := _main_suit(tiles)
+	var suit := main_suit(tiles)
 	var type: Dictionary = TYPES[suit]
 	return {
 		"slot": slot,
@@ -48,7 +44,7 @@ static func bonus(tiles: Array[int]) -> float:
 
 
 ## いちばん多い種類。同じ枚数なら番号の小さい牌の種類。
-static func _main_suit(tiles: Array[int]) -> String:
+static func main_suit(tiles: Array[int]) -> String:
 	var sorted := tiles.duplicate()
 	sorted.sort()
 	var suits := sorted.map(Tile.suit)

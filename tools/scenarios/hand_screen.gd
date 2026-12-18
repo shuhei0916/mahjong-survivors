@@ -1,55 +1,63 @@
 extends RefCounted
-## 見た目確認用。環境変数 HAND（13枚か14枚。書いた順に並ぶ）と BENCH の牌を持たせて、合間の画面を出す。
-## DRAGS=14:2,0:5 のように「動かす場所:落とす場所」を並べると、本物のマウス入力で順にドラッグ＆ドロップし、
-## そのたびに牌を出力する（screenshot.sh で動かす）。場所の番号は TileHand を参照。控えの空いている所も指定できる。
+## 見た目確認用。環境変数 HAND（書いた順に並ぶ）と BENCH（拾った牌）の牌を持たせて、合間の画面を出す。
+## ACTIONS=b0,h3,b0>h2,h1>d,go を本物のマウス入力で順に行い、そのたびに牌を出力する（screenshot.sh で動かす）。
+## h は手牌、b は拾った牌、d は捨て牌、数字は左からの番号。1つならクリック、> でつなぐとドラッグ＆ドロップ、go は次へ進むボタン。
+## HOVER=h0 なら、最後にその牌へカーソルを重ねて説明を出す。
+
+const AREAS := {"h": TileHand.Area.HAND, "b": TileHand.Area.BENCH, "d": TileHand.Area.DISCARDS}
 
 
 func run(scene: Node) -> void:
 	var hand: TileHand = scene._hand
 	hand.deal(Tile.parse(OS.get_environment("HAND")))
-	hand.bench.clear()
+	hand.clear_leftovers()
 	hand.gain(Tile.parse(OS.get_environment("BENCH")))
 	scene._show_intermission()
 	for i in 3:
 		await scene.get_tree().process_frame
-	_report("はじめ", hand)
-	for drag in OS.get_environment("DRAGS").split(",", false):
-		var places := drag.split(":")
-		await _drag(scene, int(places[0]), int(places[1]))
-		_report("%s のあと" % drag, hand)
+	_report("はじめ", scene)
+	for action in OS.get_environment("ACTIONS").split(",", false):
+		var points := action.split(">")
+		await _drag(scene, _position(scene, points[0]), _position(scene, points[-1]))
+		_report(action, scene)
+	if OS.has_environment("HOVER"):
+		var position := _position(scene, OS.get_environment("HOVER"))
+		for i in 3:
+			await _motion(scene, position + Vector2(i, 0), 0)
 
 
-func _drag(scene: Node, from: int, to: int) -> void:
-	var from_pos := _window_position(scene, from)
-	var to_pos := _window_position(scene, to)
+## 押して動かして離す。from と to が同じならクリックになる。
+func _drag(scene: Node, from: Vector2, to: Vector2) -> void:
 	for i in 3:
-		await _motion(scene, from_pos + Vector2(i, 0), 0)
-	await _button(scene, from_pos, true)
-	for i in 11:
-		await _motion(scene, from_pos.lerp(to_pos, i / 10.0), MOUSE_BUTTON_MASK_LEFT)
-	await _button(scene, to_pos, false)
-	# 入れ替えたあとの並びが決まるのを待つ
+		await _motion(scene, from + Vector2(i, 0), 0)
+	await _button(scene, from, true)
+	if from != to:
+		for i in 11:
+			await _motion(scene, from.lerp(to, i / 10.0), MOUSE_BUTTON_MASK_LEFT)
+	await _button(scene, to, false)
+	# 動かしたあとの並びが決まるのを待つ
 	for i in 2:
 		await scene.get_tree().process_frame
 
 
-func _report(title: String, hand: TileHand) -> void:
-	var slots := range(TileHand.PAIR + 1).map(func(slot: int): return "".join(hand.slot_tiles(slot).map(Tile.label)))
-	print("[scenario] %s: 手牌 %s 控え [%s]" % [title, slots, "".join(hand.bench.map(Tile.label))])
+func _report(title: String, scene: Node) -> void:
+	var hand: TileHand = scene._hand
+	var tiles := hand.tiles.map(func(tile: int): return "□" if tile == TileHand.NONE else Tile.label(tile))
+	print("[scenario] %s: 手牌 %s 拾った牌 [%s] 捨て牌 [%s] 「%s」 戦闘中 %s" % [title, "".join(tiles), "".join(hand.bench.map(Tile.label)),
+		"".join(hand.discards.map(Tile.label)), scene._hand_view.count_text(), scene._stage_view.visible])
 
 
-## 場所の中心。入力イベントはウィンドウの座標で送るので、画面の伸縮（stretch）の分を掛ける
-func _window_position(scene: Node, place: int) -> Vector2:
+## 牌やボタンの中心。入力イベントはウィンドウの座標で送るので、画面の伸縮（stretch）の分を掛ける
+func _position(scene: Node, point: String) -> Vector2:
 	var view: HandView = scene._hand_view
-	var control: Control = view._bench.get_parent()
-	var local := Vector2(control.size.x / 2.0, control.size.y - 4.0)
-	if place < TileHand.BENCH:
-		control = view.hand_views()[place]
-		local = control.size / 2.0
-	elif place - TileHand.BENCH < view.bench_views().size():
-		control = view.bench_views()[place - TileHand.BENCH]
-		local = control.size / 2.0
-	return scene.get_viewport().get_final_transform() * control.get_global_transform_with_canvas() * local
+	var control: Control
+	if point == "go":
+		control = scene._start_button
+	elif point == "d":
+		control = view._discards.get_parent()
+	else:
+		control = view.views(AREAS[point[0]])[int(point.substr(1))]
+	return scene.get_viewport().get_final_transform() * control.get_global_transform_with_canvas() * (control.size / 2.0)
 
 
 func _motion(scene: Node, pos: Vector2, mask: int) -> void:

@@ -1,6 +1,8 @@
 class_name TileView
 extends Control
-## 画面に並べる牌1枚、または牌を置ける空いた場所。ドラッグの受け渡しは HandView が行う。
+## 画面に並べる牌1枚、または牌を置ける空いた場所。クリックとドラッグの働きは HandView が決める。
+
+signal clicked
 
 const TILE_SIZE := Vector2(42, 57)
 const COLOR_HOVER := Color("f2c14e")
@@ -8,7 +10,10 @@ const COLOR_EMPTY := Color("4a4e59")
 
 ## 牌の番号。空いた場所なら TileHand.NONE
 var tile: int
+## カーソルを重ねたときに HandView が出す説明
+var description := ""
 var _hovered := false
+var _pressed := false
 
 
 func _init(p_tile: int) -> void:
@@ -21,6 +26,21 @@ func _init(p_tile: int) -> void:
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	mouse_entered.connect(_set_hovered.bind(true))
 	mouse_exited.connect(_set_hovered.bind(false))
+
+
+## 同じ牌の上で押して離したらクリックとする。
+func _gui_input(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	var released: bool = _pressed and not event.pressed
+	_pressed = event.pressed
+	if released and Rect2(Vector2.ZERO, size).has_point(event.position):
+		clicked.emit()
+
+
+## ドラッグを始めたら、離してもクリックにしない。
+func cancel_click() -> void:
+	_pressed = false
 
 
 func _set_hovered(value: bool) -> void:

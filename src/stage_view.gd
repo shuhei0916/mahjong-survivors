@@ -47,7 +47,7 @@ const DROP_HEIGHT := 34.0
 const BAR_SIZE := Vector2(260, 26)
 ## 下の中央に出す手牌の、牌の大きさ・枠の間隔・画面の下に空ける高さ（溜まりのバーを含む）
 const HAND_TILE := Vector2(33, 44)
-const HAND_SLOT_GAP := 16.0
+const HAND_SLOT_GAP := 10.0
 const HAND_AREA_HEIGHT := 66.0
 ## 武器を撃ったときに枠と銃口が光る秒数
 const FLASH_TIME := 0.25
