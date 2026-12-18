@@ -16,7 +16,8 @@ const COLOR_GRASS := Color("3b4a3c")
 const COLOR_OUTLINE := Color("101114")
 const COLOR_PLAYER := Color("f2c14e")
 const COLOR_RANGE := Color(1, 1, 1, 0.05)
-const COLOR_PROJECTILE := Color("fff2b3")
+## 撃った武器の牌の種類ごとの、弾の色。"" は基本の攻撃
+const PROJECTILE_COLORS := {"": Color("fff2b3"), "m": Color("ff8a7a"), "p": Color("7ab8ff"), "s": Color("8ee08e"), "z": Color("dcb8ff")}
 const COLOR_ENEMY := Color("9b6bd6")
 ## 種類ごとの敵の色
 const ENEMY_COLORS := {"chaser": Color("9b6bd6"), "charger": Color("e0773f"), "shooter": Color("3fb6c9")}
@@ -230,7 +231,7 @@ func _draw() -> void:
 	draw_rect(arena, COLOR_ARENA_BORDER, false, 4.0)
 
 	var player := to_screen(stage.player_position)
-	_draw_range(player, stage.attack_range() * view_scale, arena)
+	_draw_range(player, stage.longest_range() * view_scale, arena)
 	for drop in stage.drops:
 		var drop_size := Vector2(TileFace.ASPECT, 1.0) * DROP_HEIGHT * view_scale
 		TileFace.draw(self, Rect2(to_screen(drop.position) - drop_size / 2.0, drop_size), drop.tile)
@@ -246,8 +247,8 @@ func _draw() -> void:
 		var tip := to_screen(projectile.position)
 		# 進行方向に短い尾を引いて、飛んでいる向きが分かるようにする
 		var tail := tip - projectile.velocity.normalized() * 10.0 * view_scale
-		draw_line(tail, tip, COLOR_PROJECTILE, Stage.PROJECTILE_RADIUS * view_scale)
-		draw_circle(tip, Stage.PROJECTILE_RADIUS * view_scale, COLOR_PROJECTILE)
+		draw_line(tail, tip, PROJECTILE_COLORS[projectile.suit], Stage.PROJECTILE_RADIUS * view_scale)
+		draw_circle(tip, Stage.PROJECTILE_RADIUS * view_scale, PROJECTILE_COLORS[projectile.suit])
 	_draw_damage_numbers()
 	_draw_hud()
 	if debug_visible:

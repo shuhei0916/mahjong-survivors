@@ -15,6 +15,9 @@ const PROJECTILE_RANGE_RATIO := 1.5
 const PROJECTILE_SPREAD := deg_to_rad(12.0)
 ## 攻撃ゲージがこの値まで溜まると1回攻撃する。素早さ10なら1秒に1回
 const ACTION_GAUGE := 100.0
+## 武器を持っていなくても撃つ、基本の攻撃。武器（手牌の3枚組）も同じ形で表す。
+## power は攻撃力、rate は撃つ速さ、range は射程に掛ける倍率。count は弾の数、pierce は貫通する数。suit は弾の色分けに使う牌の種類
+const BASE_WEAPON := {"suit": "", "power": 1.0, "rate": 1.0, "range": 1.0, "count": 1, "pierce": 0}
 ## HPがこの割合以下なら low_hp の条件が成立する
 const LOW_HP_RATIO := 0.5
 ## 盲目: 敵はプレイヤーを見失ってうろつき、接触ダメージも一定確率で外れる。突進や射撃もしない
@@ -88,6 +91,8 @@ var history: Array[Dictionary] = []
 ## このステージで得たEXPと倒した敵の数
 var exp := 0
 var kills := 0
+## 基本の攻撃と、持っている武器。それぞれが別々に敵を狙って撃つ
+var weapons: Array[Dictionary] = []
 ## 敵を倒したときに牌が落ちる確率（テストで変えられる）
 var drop_chance: float
 ## 地面に落ちている牌
@@ -104,7 +109,8 @@ var _rng := RandomNumberGenerator.new()
 var _wall: TileWall
 ## ドロップ用の乱数。戦闘の乱数とは分け、ドロップの有無で戦闘の結果が変わらないようにする
 var _loot_rng := RandomNumberGenerator.new()
-var _attack_gauge := 0.0
+## 武器ごとの攻撃ゲージ（weapons と同じ並び）
+var _gauges: Array[float] = []
 ## 自動で湧かせた敵の数
 var _auto_spawned := 0
 var _next_history_time := HISTORY_INTERVAL
@@ -116,7 +122,9 @@ var _hits: Array[Dictionary] = []
 var _events: Array[String] = []
 
 
-func _init(player_effects: Array, seed: int, p_number := 1, wall: TileWall = null) -> void:
+func _init(player_effects: Array, seed: int, p_number := 1, wall: TileWall = null, p_weapons: Array[Dictionary] = []) -> void:
+	weapons = [BASE_WEAPON]
+	weapons.append_array(p_weapons)
 	number = p_number
 	duration = minf(DURATION_START + DURATION_GROWTH * (number - 1), DURATION_MAX)
 	_effects = player_effects
@@ -241,26 +249,32 @@ func _random_edge_position() -> Vector2:
 
 
 func _player_attack(delta: float) -> void:
-	_attack_gauge += Stats.calculate(_effects)["speed"] * 10.0 * delta
-	while _attack_gauge >= ACTION_GAUGE:
-		var target := _nearest_enemy_in_range()
-		if target == null:
-			# 敵が来るまで次の1回分の準備を持ち越す
-			_attack_gauge = ACTION_GAUGE
-			return
-		_attack_gauge -= ACTION_GAUGE
-		_fire(player_position.direction_to(target.position))
+	_gauges.resize(weapons.size())
+	for i in weapons.size():
+		var weapon := weapons[i]
+		_gauges[i] += Stats.calculate(_effects)["speed"] * 10.0 * weapon["rate"] * delta
+		while _gauges[i] >= ACTION_GAUGE:
+			var target := _nearest_enemy_within(attack_range(weapon))
+			if target == null:
+				# 敵が来るまで次の1回分の準備を持ち越す
+				_gauges[i] = ACTION_GAUGE
+				break
+			_gauges[i] -= ACTION_GAUGE
+			_fire(weapon, player_position.direction_to(target.position))
 
 
-## 狙った方向を中心に、投射物の数だけ扇状に弾を撃つ。
-func _fire(direction: Vector2) -> void:
+## 狙った方向を中心に、弾の数だけ扇状に撃つ。弾の数と貫通は、武器の分とステータスで増えた分を足す。
+func _fire(weapon: Dictionary, direction: Vector2) -> void:
 	_events.append("shoot")
-	var count := int(Stats.calculate(_effects)["projectile_count"])
+	var stats := Stats.calculate(_effects)
+	var count: int = weapon["count"] + int(stats["projectile_count"]) - 1
 	for i in count:
 		var angle := (i - (count - 1) / 2.0) * PROJECTILE_SPREAD
 		var projectile := StageProjectile.new(player_position, direction.rotated(angle) * PROJECTILE_SPEED)
-		projectile.max_distance = attack_range() * PROJECTILE_RANGE_RATIO
-		projectile.pierce_left = int(Stats.calculate(_effects)["pierce"])
+		projectile.max_distance = attack_range(weapon) * PROJECTILE_RANGE_RATIO
+		projectile.pierce_left = weapon["pierce"] + int(stats["pierce"])
+		projectile.power = weapon["power"]
+		projectile.suit = weapon["suit"]
 		projectiles.append(projectile)
 
 
@@ -282,7 +296,7 @@ func _hit_enemies_on_path(projectile: StageProjectile, from: Vector2) -> bool:
 		if hit == null:
 			return false
 		projectile.hit_enemies.append(hit)
-		_hit(hit)
+		_hit(hit, projectile.power)
 		if projectile.pierce_left <= 0:
 			return true
 		projectile.pierce_left -= 1
@@ -307,9 +321,9 @@ func _first_enemy_on_segment(from: Vector2, to: Vector2, exclude: Array[StageEne
 
 
 ## 弾が当たった敵にダメージと on_hit を与える。条件付き効果はその敵の状態で判定する。
-func _hit(enemy: StageEnemy) -> void:
+func _hit(enemy: StageEnemy, power := 1.0) -> void:
 	var stats := Stats.calculate(_effects, _context(enemy))
-	var damage: float = stats["attack"]
+	var damage: float = stats["attack"] * power
 	var crit: bool = _rng.randf() * 100.0 < stats["crit_chance"]
 	if crit:
 		damage *= stats["crit_damage"] / 100.0
@@ -389,14 +403,19 @@ func take_events() -> Array[String]:
 	return events
 
 
-## いまのプレイヤーの射程。この距離以内の敵を狙う
-func attack_range() -> float:
-	return Stats.calculate(_effects)["range"]
+## 武器の射程。この距離以内の敵を狙う
+func attack_range(weapon := BASE_WEAPON) -> float:
+	return Stats.calculate(_effects)["range"] * weapon["range"]
 
 
-func _nearest_enemy_in_range() -> StageEnemy:
+## 持っている武器のうち、いちばん長い射程（表示用）
+func longest_range() -> float:
+	return weapons.map(attack_range).max()
+
+
+func _nearest_enemy_within(reach: float) -> StageEnemy:
 	var nearest: StageEnemy = null
-	var nearest_distance := attack_range()
+	var nearest_distance := reach
 	for enemy in enemies:
 		var distance := enemy.position.distance_to(player_position)
 		if distance <= nearest_distance:

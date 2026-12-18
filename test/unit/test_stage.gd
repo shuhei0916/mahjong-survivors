@@ -594,3 +594,76 @@ func test_クリアすると地面に残った牌もすべて拾う():
 
 	assert_eq(stage.loot, [5])
 	assert_eq(stage.drops.size(), 0)
+
+
+func _weapon(changes := {}) -> Dictionary:
+	var weapon := Stage.BASE_WEAPON.duplicate()
+	weapon.merge(changes, true)
+	return weapon
+
+
+func _armed_stage(weapons: Array[Dictionary]) -> Stage:
+	var stage := Stage.new([NO_CRIT], 1, 1, null, weapons)
+	stage.spawning = false
+	return stage
+
+
+func test_武器がなくても基本の攻撃はする():
+	assert_eq(_armed_stage([]).weapons, [Stage.BASE_WEAPON])
+
+
+func test_武器は基本の攻撃とは別に撃つ():
+	var stage := _armed_stage([_weapon(), _weapon()])
+	_target(stage, Vector2(250, 0))
+
+	for i in 11:
+		stage.step(0.1, Vector2.ZERO)
+
+	assert_eq(stage.take_events().count("shoot"), 3)
+
+
+func test_武器の威力は攻撃力に掛かる():
+	var stage := _armed_stage([])
+	stage.weapons = [_weapon({"power": 2.5})]
+	_target(stage, Vector2(100, 0))
+
+	for i in 15:
+		stage.step(0.1, Vector2.ZERO)
+
+	assert_almost_eq(stage.take_hits()[0]["damage"], 25.0, 0.001)
+
+
+func test_武器の速さだけ多く撃つ():
+	var stage := _armed_stage([])
+	stage.weapons = [_weapon({"rate": 2.0})]
+	_target(stage, Vector2(250, 0))
+
+	for i in 21:
+		stage.step(0.1, Vector2.ZERO)
+
+	assert_eq(stage.take_events().count("shoot"), 4)
+
+
+func test_武器ごとの弾の数と貫通はステータスの分に足される():
+	var stage := Stage.new([NO_CRIT, {"type": "flat", "stat": "projectile_count", "value": 1},
+		{"type": "flat", "stat": "pierce", "value": 1}], 1)
+	stage.spawning = false
+	stage.weapons = [_weapon({"count": 3, "pierce": 2})]
+	_target(stage, Vector2(290, 0))
+
+	while stage.projectiles.is_empty():
+		stage.step(0.1, Vector2.ZERO)
+
+	assert_eq(stage.projectiles.size(), 4)
+	assert_eq(stage.projectiles[0].pierce_left, 3)
+
+
+func test_射程の長い武器だけが遠くの敵を撃つ():
+	var stage := _armed_stage([_weapon({"range": 1.5})])
+	_target(stage, Vector2(400, 0))
+
+	for i in 11:
+		stage.step(0.1, Vector2.ZERO)
+
+	assert_eq(stage.take_events().count("shoot"), 1)
+	assert_eq(stage.longest_range(), 450.0)
