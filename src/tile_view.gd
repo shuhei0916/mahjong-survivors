@@ -12,6 +12,8 @@ var _hovered := false
 
 
 func _init(p_tile: int) -> void:
+	# 牌の絵は縮小して描くので、ミップマップを使って粗くならないようにする
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	tile = p_tile
 	custom_minimum_size = TILE_SIZE
 	size = TILE_SIZE

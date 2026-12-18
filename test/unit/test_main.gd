@@ -29,6 +29,7 @@ func _press_escape() -> void:
 func test_起動すると13枚の手牌が配られた画面から始まりGOでステージ1に進む():
 	assert_true(main._intermission.visible)
 	assert_false(main._stage_view.visible)
+	assert_false(main._message_label.visible, "説明文は出さない")
 	assert_false(main._hand.tiles.slice(0, 13).has(TileHand.NONE))
 	assert_eq(main._hand.bench, [])
 	assert_eq(main._wall.remaining(), 136 - 13)
@@ -116,7 +117,7 @@ func test_入れ替えた手牌が次のステージの武器になる():
 
 	var weapons: Array[Dictionary] = main._stage_view.stage.weapons
 	assert_eq(weapons, [Stage.BASE_WEAPON] + HandWeapons.list(main._hand))
-	assert_almost_eq(weapons[1]["power"], 1.2, 0.001, "萬子の連番")
+	assert_almost_eq(weapons[1]["power"], HandWeapons.TYPES["m"]["power"] * HandWeapons.BONUSES["run"], 0.001, "萬子の連番")
 	assert_same(main._stage_view.hand, main._hand, "戦闘中も手牌を表示する")
 
 

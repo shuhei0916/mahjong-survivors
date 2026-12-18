@@ -4,15 +4,19 @@ extends RefCounted
 ## ばらばらの3枚でも武器になるがとても弱く、3枚組になるとはっきり強くなる。
 ## 手牌が完成していれば、全部の武器の威力に役の倍率も掛ける。
 
-## 牌の種類 -> 武器の名前・特徴と、連番のときの威力。値は仮のもので、遊びながら調整する
+## 牌の種類 -> 武器の性能。power は組になっていないときの威力。値は仮のもので、遊びながら調整する
 const TYPES := {
-	"m": {"name": "剛弾", "trait": "強い一発", "power": 1.2, "rate": 0.5, "range": 1.0, "count": 1, "pierce": 0},
-	"p": {"name": "散弾", "trait": "近くに3発", "power": 0.4, "rate": 0.6, "range": 0.8, "count": 3, "pierce": 0},
-	"s": {"name": "連射", "trait": "速い", "power": 0.3, "rate": 2.0, "range": 1.0, "count": 1, "pierce": 0},
-	"z": {"name": "貫通弾", "trait": "遠くまで貫く", "power": 0.9, "rate": 0.5, "range": 1.5, "count": 1, "pierce": 3},
+	# 萬子: 遅いが一発が重い
+	"m": {"power": 0.18, "rate": 0.5, "range": 1.0, "count": 1, "pierce": 0},
+	# 筒子: 近くに3発まとめて撃つ
+	"p": {"power": 0.06, "rate": 0.6, "range": 0.8, "count": 3, "pierce": 0},
+	# 索子: 一発は軽いが速い
+	"s": {"power": 0.045, "rate": 2.0, "range": 1.0, "count": 1, "pierce": 0},
+	# 字牌: 遠くまで敵を貫く
+	"z": {"power": 0.135, "rate": 0.5, "range": 1.5, "count": 1, "pierce": 3},
 }
-## 3枚の揃い方（MeldFinder.kind_of）ごとの威力の倍率。連番を1とする。"" は組になっていないとき
-const KIND_POWERS := {"": 0.15, "run": 1.0, "triplet": 1.75}
+## 組の種類（MeldFinder.kind_of）-> 威力に掛かる倍率。"" は組になっていないとき
+const BONUSES := {"": 1.0, "run": 7.0, "triplet": 12.0}
 
 
 static func list(hand: TileHand) -> Array[Dictionary]:
@@ -30,12 +34,17 @@ static func of_slot(hand: TileHand, slot: int) -> Dictionary:
 	return {
 		"slot": slot,
 		"suit": suit,
-		"power": type["power"] * KIND_POWERS[MeldFinder.kind_of(tiles)] * Yaku.multiplier(hand),
+		"power": type["power"] * bonus(tiles) * Yaku.multiplier(hand),
 		"rate": type["rate"],
 		"range": type["range"],
 		"count": type["count"],
 		"pierce": type["pierce"],
 	}
+
+
+## 3枚の組み合わせで威力に掛かる倍率。
+static func bonus(tiles: Array[int]) -> float:
+	return BONUSES[MeldFinder.kind_of(tiles)]
 
 
 ## いちばん多い種類。同じ枚数なら番号の小さい牌の種類。
@@ -48,11 +57,3 @@ static func _main_suit(tiles: Array[int]) -> String:
 		if suits.count(suit) > suits.count(best):
 			best = suit
 	return best
-
-
-## 「散弾 威力4×3」のような説明。attack はプレイヤーの攻撃力。
-static func describe(weapon: Dictionary, attack: float) -> String:
-	var text := "%s 威力%d" % [TYPES[weapon["suit"]]["name"], maxi(roundi(weapon["power"] * attack), 1)]
-	if weapon["count"] > 1:
-		text += "×%d" % weapon["count"]
-	return text

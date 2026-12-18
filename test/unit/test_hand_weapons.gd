@@ -56,10 +56,9 @@ func test_完成すると全部の武器の威力に役の倍率が掛かる():
 		assert_almost_eq(after[i]["power"], before[i]["power"] * 1.2, 0.001)
 
 
-func test_武器の説明に名前と威力を出す():
-	assert_eq(HandWeapons.describe({"suit": "m", "power": 1.2, "count": 1}, 10.0), "剛弾 威力12")
-	assert_eq(HandWeapons.describe({"suit": "p", "power": 0.4, "count": 3}, 10.0), "散弾 威力4×3")
-
-
-func test_弱い武器でも威力は1以上と表示する():
-	assert_eq(HandWeapons.describe({"suit": "s", "power": 0.04, "count": 1}, 10.0), "連射 威力1")
+func test_画面に出す倍率だけ組になると威力が上がる():
+	for pair in [["123m", "159m"], ["555m", "159m"], ["123s", "159s"]]:
+		var bonus := HandWeapons.bonus(Tile.parse(pair[0]))
+		assert_gt(bonus, 1.0)
+		assert_almost_eq(_weapon(pair[0])["power"], _weapon(pair[1])["power"] * bonus, 0.001, pair[0])
+	assert_eq(HandWeapons.bonus(Tile.parse("159m")), 1.0)

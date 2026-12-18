@@ -14,7 +14,7 @@ func before_each():
 func _show(tiles: String, bench := "") -> void:
 	hand.deal(Tile.parse(tiles))
 	hand.bench.assign(Tile.parse(bench))
-	view.show_hand(hand, 10.0)
+	view.show_hand(hand)
 
 
 func _shown(views: Array[TileView]) -> Array:
@@ -58,18 +58,11 @@ func test_元の場所や控えの中に落としたときは何も起きない(
 	assert_signal_not_emitted(view, "changed")
 
 
-func test_枠の下に武器の威力を出し組になっていればその名前も出す():
-	_show("123m777s159m45m9p1z")
+func test_組になった枠だけに得られる倍率を出す():
+	_show("123m777s159m45m9p11z")
 
-	assert_eq(view.status_text(0), HandWeapons.describe(HandWeapons.of_slot(hand, 0), 10.0))
-	assert_eq(view.bonus_text(0), "連番！")
-	assert_eq(view.bonus_text(1), "3枚揃い！")
-	assert_eq(view.status_text(2), HandWeapons.describe(HandWeapons.of_slot(hand, 2), 10.0))
-
-
-func test_組になっていない枠には何が足りないかを出さない():
-	_show("123m777s159m45m9p1z")
-
+	assert_eq(view.bonus_text(0), "威力 ×7")
+	assert_eq(view.bonus_text(1), "威力 ×12")
 	assert_eq(view.bonus_text(2), "")
 	assert_eq(view.bonus_text(3), "")
 	assert_eq(view.bonus_text(TileHand.PAIR), "")
@@ -80,6 +73,5 @@ func test_完成したときだけ役と倍率を出す():
 	assert_eq(view.summary_text(), "")
 
 	_show("123m456m789m111m22m")
-	assert_eq(view.bonus_text(TileHand.PAIR), "ペア！")
 	assert_string_contains(view.summary_text(), "清一色 6翻")
 	assert_string_contains(view.summary_text(), "×2.4")

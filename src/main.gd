@@ -28,7 +28,6 @@ func _ready() -> void:
 	_build_ui()
 	_reset_run()
 	_title_label.text = "配牌"
-	_message_label.text = "%d枚の牌が配られた。並べ替えて、3枚ずつの武器を組み立てよう" % TileHand.HAND_SIZE
 	_show_intermission()
 
 
@@ -158,8 +157,9 @@ func _show_intermission() -> void:
 	_stage_view.stop()
 	_stage_view.hide()
 	_route_bar.current = _stage_number
+	_message_label.visible = _message_label.text != ""
 	_level_label.text = "レベル %d　（EXP %d / %d）" % [_level.level, _level.exp, _level.exp_to_next()]
-	_hand_view.show_hand(_hand, Stats.calculate([])["attack"])
+	_hand_view.show_hand(_hand)
 	_start_button.text = "GO\nステージ %d / %d" % [_stage_number, StageRoute.LENGTH]
 	_intermission.show()
 

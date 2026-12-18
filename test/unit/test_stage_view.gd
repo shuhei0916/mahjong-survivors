@@ -145,3 +145,17 @@ func test_撃った武器の枠だけが光りすぐに消える():
 
 	_advance(StageView.FLASH_TIME + 0.1)
 	assert_eq(view.flash_of(2), 0.0)
+
+
+func test_手牌は画面の下の中央に出してアリーナと重ならない():
+	view.size = Vector2(1152, 648)
+	view.hand = TileHand.new()
+
+	var rects := range(TileHand.PAIR + 1).map(view.hand_slot_rect)
+
+	assert_almost_eq((rects[0].position.x + rects[-1].end.x) / 2.0, 576.0, 0.5, "左右の中央")
+	for i in rects.size():
+		assert_gt(rects[i].position.y, view.to_screen(Stage.ARENA_SIZE).y, "アリーナより下")
+		assert_lt(rects[i].end.y, 648.0)
+		if i > 0:
+			assert_gt(rects[i].position.x, rects[i - 1].end.x, "左から順に並ぶ")

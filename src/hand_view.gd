@@ -1,7 +1,7 @@
 class_name HandView
 extends VBoxContainer
 ## 戦闘の合間の画面。上に控え（拾った牌）、下の中央に手牌を並べ、牌をドラッグ＆ドロップで入れ替える。
-## 手牌は3枚ずつの武器の枠4つとペアの枠に分け、枠の下に武器の威力と、組になっていればその名前を出す。
+## 手牌は3枚ずつの武器の枠4つとペアの枠に分け、組になった枠は縁を光らせ、下に得られる倍率を出す。
 
 ## 牌を動かした
 signal changed
@@ -10,23 +10,18 @@ signal denied
 
 const COLOR_BONUS := Color("7ee07e")
 const COLOR_COMPLETE := Color("f2c14e")
-const COLOR_NORMAL := Color("e8e8e8")
 const COLOR_PANEL := Color("14151a")
 const PANEL_PADDING := 8
-## 組の種類（MeldFinder.kind_of）ごとの、枠の下に出す名前
-const KIND_LABELS := {"": "", "run": "連番！", "triplet": "3枚揃い！"}
 ## 手牌の左右に空ける幅。右側には次へ進むボタンを置く
 const SIDE_WIDTH := 170.0
 
 var _hand: TileHand
-## 威力の表示に使う、プレイヤーの攻撃力
-var _attack := 0.0
 var _bench_title := Label.new()
 var _bench := HFlowContainer.new()
 var _summary := Label.new()
-## 枠ごとの、牌を並べる入れ物と、その下に出す威力・組の名前
+## 枠ごとの、牌を並べる入れ物、その背景、下に出す倍率
 var _rows: Array[HBoxContainer] = []
-var _statuses: Array[Label] = []
+var _panels: Array[PanelContainer] = []
 var _bonuses: Array[Label] = []
 ## 手牌の右側の、ボタンを置く場所
 var _side := VBoxContainer.new()
@@ -48,9 +43,8 @@ func _init() -> void:
 	var spacer := Control.new()
 	spacer.custom_minimum_size.x = SIDE_WIDTH
 	bottom.add_child(spacer)
-	for slot in TileHand.MELD_SLOTS:
-		bottom.add_child(_make_slot("武器%d" % (slot + 1)))
-	bottom.add_child(_make_slot("ペア"))
+	for slot in TileHand.PAIR + 1:
+		bottom.add_child(_make_slot())
 	_side.custom_minimum_size.x = SIDE_WIDTH
 	_side.alignment = BoxContainer.ALIGNMENT_CENTER
 	bottom.add_child(_side)
@@ -75,29 +69,23 @@ func _make_bench() -> Control:
 	return panel
 
 
-func _make_slot(title: String) -> Control:
+func _make_slot() -> Control:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 2)
-	column.add_child(_make_centered_label(title))
 	var panel := _make_panel()
+	_panels.append(panel)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 0)
 	panel.add_child(row)
 	_rows.append(row)
 	column.add_child(panel)
-	for labels in [_statuses, _bonuses]:
-		var label := _make_centered_label("")
-		labels.append(label)
-		column.add_child(label)
-	_bonuses[-1].add_theme_font_size_override("font_size", 14)
-	return column
-
-
-func _make_centered_label(text: String) -> Label:
 	var label := Label.new()
-	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	return label
+	label.add_theme_font_size_override("font_size", 20)
+	label.add_theme_color_override("font_color", COLOR_BONUS)
+	_bonuses.append(label)
+	column.add_child(label)
+	return column
 
 
 func _make_panel() -> PanelContainer:
@@ -106,6 +94,7 @@ func _make_panel() -> PanelContainer:
 	style.bg_color = COLOR_PANEL
 	style.set_corner_radius_all(6)
 	style.set_content_margin_all(PANEL_PADDING)
+	style.border_color = COLOR_BONUS
 	panel.add_theme_stylebox_override("panel", style)
 	return panel
 
@@ -115,9 +104,8 @@ func add_side_control(control: Control) -> void:
 	_side.add_child(control)
 
 
-func show_hand(hand: TileHand, attack: float) -> void:
+func show_hand(hand: TileHand) -> void:
 	_hand = hand
-	_attack = attack
 	_refresh()
 
 
@@ -134,10 +122,6 @@ func bench_views() -> Array[TileView]:
 	var views: Array[TileView] = []
 	views.assign(_bench.get_children())
 	return views
-
-
-func status_text(slot: int) -> String:
-	return _statuses[slot].text
 
 
 func bonus_text(slot: int) -> String:
@@ -199,14 +183,12 @@ func _start_drag(_at: Vector2, view: TileView, place: int) -> Variant:
 
 
 func _refresh_slot(slot: int) -> void:
-	_bonuses[slot].add_theme_color_override("font_color", COLOR_BONUS)
-	if slot == TileHand.PAIR:
-		_bonuses[slot].text = "ペア！" if _hand.has_pair() else ""
-		return
-	var kind := MeldFinder.kind_of(_hand.slot_tiles(slot))
-	_bonuses[slot].text = KIND_LABELS[kind]
-	_statuses[slot].text = HandWeapons.describe(HandWeapons.of_slot(_hand, slot), _attack)
-	_statuses[slot].add_theme_color_override("font_color", COLOR_NORMAL if kind == "" else COLOR_BONUS)
+	# ペアには単独の効果がないので、揃ったことを縁だけで示す
+	var bonus := HandWeapons.bonus(_hand.slot_tiles(slot))
+	_bonuses[slot].text = "威力 ×%d" % roundi(bonus) if bonus > 1.0 else ""
+	var lit := bonus > 1.0 or (slot == TileHand.PAIR and _hand.has_pair())
+	var style: StyleBoxFlat = _panels[slot].get_theme_stylebox("panel")
+	style.set_border_width_all(2 if lit else 0)
 
 
 ## 完成したときだけ、役と倍率を出す。

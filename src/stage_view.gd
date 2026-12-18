@@ -17,7 +17,7 @@ const COLOR_OUTLINE := Color("101114")
 const COLOR_PLAYER := Color("f2c14e")
 const COLOR_RANGE := Color(1, 1, 1, 0.05)
 ## 撃った武器の牌の種類ごとの、弾の色。"" は基本の攻撃
-const PROJECTILE_COLORS := {"": Color("fff2b3"), "m": Color("ff8a7a"), "p": Color("7ab8ff"), "s": Color("8ee08e"), "z": Color("dcb8ff")}
+const PROJECTILE_COLORS := {"": Color("fff2b3"), "m": Color("ff6b5a"), "p": Color("3d9bff"), "s": Color("7be84a"), "z": Color("cf94ff")}
 const COLOR_ENEMY := Color("9b6bd6")
 ## 種類ごとの敵の色
 const ENEMY_COLORS := {"chaser": Color("9b6bd6"), "charger": Color("e0773f"), "shooter": Color("3fb6c9")}
@@ -45,10 +45,10 @@ const COLOR_CRIT := Color("ffd23f")
 const DROP_HEIGHT := 34.0
 ## 左上の HP・EXP バーの大きさ
 const BAR_SIZE := Vector2(260, 26)
-## 左端に出す手牌の、左上の位置・牌の大きさ・枠の間隔
-const HAND_POSITION := Vector2(18, 146)
-const HAND_TILE := Vector2(24, 32)
-const HAND_ROW_HEIGHT := 56.0
+## 下の中央に出す手牌の、牌の大きさ・枠の間隔・画面の下に空ける高さ（溜まりのバーを含む）
+const HAND_TILE := Vector2(33, 44)
+const HAND_SLOT_GAP := 16.0
+const HAND_AREA_HEIGHT := 66.0
 ## 武器を撃ったときに枠と銃口が光る秒数
 const FLASH_TIME := 0.25
 ## ダメージの数値が浮いている秒数と、その間に上がる高さ
@@ -65,7 +65,7 @@ const COLOR_FAILED := Color("ff6b6b")
 var stage: Stage
 ## ステージ中のEXPを足したレベルを出すための、ステージ開始時のレベル
 var level: PlayerLevel
-## 左端に表示する手牌。null なら出さない
+## 下の中央に表示する手牌。null なら出さない
 var hand: TileHand
 ## ステージで起きた出来事の効果音を鳴らす先。null なら鳴らさない
 var sound: SoundPlayer
@@ -86,6 +86,8 @@ var _finished_emitted := false
 
 
 func _init() -> void:
+	# 牌の絵は縮小して描くので、ミップマップを使って粗くならないようにする
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_route_bar = RouteBar.new()
 	_route_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	add_child(_route_bar)
@@ -218,9 +220,21 @@ func _input_direction() -> Vector2:
 	return direction
 
 
-## アリーナを描ける領域。HUD はアリーナの上に重ねるので、画面の端から少し空けるだけにする
+## アリーナを描ける領域。上の HUD はアリーナに重ねるが、手牌は敵を隠さないよう下に場所を空ける
 func _arena_area() -> Rect2:
-	return Rect2(Vector2.ONE * MARGIN, size - Vector2.ONE * MARGIN * 2.0)
+	var area := Rect2(Vector2.ONE * MARGIN, size - Vector2.ONE * MARGIN * 2.0)
+	if hand != null:
+		area.size.y -= HAND_AREA_HEIGHT - MARGIN
+	return area
+
+
+## 手牌の枠（武器の枠4つとペアの枠）を描く場所。
+func hand_slot_rect(slot: int) -> Rect2:
+	var pair_start := (HAND_TILE.x * TileHand.MELD_SIZE + HAND_SLOT_GAP) * TileHand.MELD_SLOTS
+	var total := pair_start + HAND_TILE.x * 2
+	var tiles := 2 if slot == TileHand.PAIR else TileHand.MELD_SIZE
+	var x := (size.x - total) / 2.0 + (HAND_TILE.x * TileHand.MELD_SIZE + HAND_SLOT_GAP) * slot
+	return Rect2(x, size.y - HAND_AREA_HEIGHT + 6.0, HAND_TILE.x * tiles, HAND_TILE.y)
 
 
 func _view_scale() -> float:
@@ -335,7 +349,7 @@ func _draw_muzzles(center: Vector2, view_scale: float) -> void:
 		draw_arc(center, (Stage.PLAYER_RADIUS + 14.0 - 8.0 * strength) * view_scale, angle - 0.6, angle + 0.6, 12, color, 5.0 * view_scale)
 
 
-## 左端に、武器の枠4つとペアの枠を縦に並べる。武器の下のバーは次に撃つまでの溜まり具合で、撃つと枠が光って跳ねる。
+## 下の中央に、武器の枠4つとペアの枠を並べる。武器の下のバーは次に撃つまでの溜まり具合で、撃つと枠が光って跳ねる。
 func _draw_hand() -> void:
 	var charges := {}
 	var suits := {}
@@ -344,8 +358,7 @@ func _draw_hand() -> void:
 		suits[stage.weapons[i]["slot"]] = stage.weapons[i]["suit"]
 	for slot in TileHand.PAIR + 1:
 		var flash := flash_of(slot)
-		var row := Rect2(HAND_POSITION + Vector2(0, HAND_ROW_HEIGHT * slot),
-			Vector2(HAND_TILE.x * (2 if slot == TileHand.PAIR else TileHand.MELD_SIZE), HAND_TILE.y))
+		var row := hand_slot_rect(slot)
 		draw_rect(row.grow(3.0), COLOR_BAR_BACK)
 		if charges.has(slot):
 			var color: Color = PROJECTILE_COLORS[suits[slot]]
