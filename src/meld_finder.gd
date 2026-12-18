@@ -17,14 +17,16 @@ static func kind_of(tiles: Array[int]) -> String:
 	return ""
 
 
-## 2枚のとき、あと1枚で組になる牌（麻雀の「待ち」）。
+## 組になっていない3枚のうち、どれか1枚を替えれば組になる牌（麻雀の「待ち」）。
 static func waits(tiles: Array[int]) -> Array[int]:
 	var result: Array[int] = []
-	if tiles.size() != 2:
+	if kind_of(tiles) != "":
 		return result
 	for tile in Tile.KINDS:
-		var filled := tiles.duplicate()
-		filled.append(tile)
-		if kind_of(filled) != "":
-			result.append(tile)
+		for i in tiles.size():
+			var replaced := tiles.duplicate()
+			replaced[i] = tile
+			if kind_of(replaced) != "":
+				result.append(tile)
+				break
 	return result

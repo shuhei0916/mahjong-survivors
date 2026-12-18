@@ -20,11 +20,11 @@ static func list(hand: TileHand) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if not hand.is_complete():
 		return result
-	var tiles := hand.slotted()
+	var tiles := hand.tiles
 	var names: Array[String] = ["ツモ"]
 	if tiles.all(_is_simple):
 		names.append("タンヤオ")
-	if range(TileHand.MELD_SLOTS).all(func(i: int): return MeldFinder.kind_of(hand.areas[i]) == "triplet"):
+	if range(TileHand.MELD_SLOTS).all(func(i: int): return MeldFinder.kind_of(hand.slot_tiles(i)) == "triplet"):
 		names.append("対々和")
 	var suits := {}
 	for tile in tiles:

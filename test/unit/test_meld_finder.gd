@@ -8,12 +8,12 @@ func test_3枚の牌がどの組になっているかを見分ける():
 		assert_eq(MeldFinder.kind_of(Tile.parse(pair[0])), pair[1], pair[0])
 
 
-func test_2枚ならあと1枚で組になる牌が分かる():
-	for pair in [["45m", "36m"], ["12m", "3m"], ["89p", "7p"], ["46s", "5s"], ["55z", "5z"], ["33m", "3m"],
-			["14m", ""], ["12z", ""], ["9m1p", ""]]:
+func test_どれか1枚を替えれば組になる牌が分かる():
+	for pair in [["45m9p", "36m"], ["12m1z", "3m"], ["89p1s", "7p"], ["124m", "3m"], ["135m", "24m"], ["112m", "13m"],
+			["55z1m", "5z"], ["455m", "356m"], ["159m", ""], ["123z", ""], ["9m1p5s", ""]]:
 		assert_eq(MeldFinder.waits(Tile.parse(pair[0])), Tile.parse(pair[1]), pair[0])
 
 
-func test_2枚でなければ待ちはない():
-	for text in ["", "1m", "124m", "123m"]:
+func test_もう組になっていれば待ちはない():
+	for text in ["123m", "555z"]:
 		assert_eq(MeldFinder.waits(Tile.parse(text)), [], text)

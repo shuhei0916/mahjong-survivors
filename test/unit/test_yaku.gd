@@ -3,11 +3,9 @@ extends GutTest
 
 
 func _hand(text: String) -> TileHand:
-	# 「武器1 武器2 武器3 武器4 ペア」の順に空白で区切る
+	# 読みやすいよう「武器1 武器2 武器3 武器4 ペア」の順に空白で区切って書く
 	var hand := TileHand.new()
-	var parts := text.split(" ", false)
-	for i in parts.size():
-		hand.areas[i].assign(Tile.parse(parts[i]))
+	hand.deal(Tile.parse(text.replace(" ", "")))
 	return hand
 
 
@@ -17,8 +15,7 @@ func _assert_yaku(text: String, expected: Array) -> void:
 
 
 func test_完成していなければ役はない():
-	_assert_yaku("", [])
-	_assert_yaku("123m 456m 789m 123p", [])
+	_assert_yaku("123m 456m 789m 123p 4p", [])
 	_assert_yaku("123m 456m 789m 123p 46p", [])
 
 
@@ -48,6 +45,6 @@ func test_字牌だけでは混一色にも清一色にもならない():
 
 
 func test_倍率は1翻ごとに上がり未完成なら1倍():
-	assert_almost_eq(Yaku.multiplier(_hand("123m")), 1.0, 0.001)
+	assert_almost_eq(Yaku.multiplier(_hand("123m 456m 789p 123s 1z")), 1.0, 0.001)
 	assert_almost_eq(Yaku.multiplier(_hand("123m 456m 789p 123s 11z")), 1.2, 0.001)
 	assert_almost_eq(Yaku.multiplier(_hand("123m 456m 789m 111m 22m")), 2.4, 0.001)

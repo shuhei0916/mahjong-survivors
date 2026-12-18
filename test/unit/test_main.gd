@@ -26,10 +26,11 @@ func _press_escape() -> void:
 	main._unhandled_input(event)
 
 
-func test_起動すると控えに13枚配られた画面から始まりGOでステージ1に進む():
+func test_起動すると13枚の手牌が配られた画面から始まりGOでステージ1に進む():
 	assert_true(main._intermission.visible)
 	assert_false(main._stage_view.visible)
-	assert_eq(main._hand.areas[TileHand.BENCH].size(), 13, "枠には自動で入れず、プレイヤーが組み立てる")
+	assert_false(main._hand.tiles.slice(0, 13).has(TileHand.NONE))
+	assert_eq(main._hand.bench, [])
 	assert_eq(main._wall.remaining(), 136 - 13)
 
 	main._start_button.pressed.emit()
@@ -89,31 +90,33 @@ func _clear_with_loot(loot: String) -> void:
 	main._stage_view.finished.emit(stage)
 
 
-func _owned() -> Array[int]:
-	var tiles: Array[int] = []
-	for area in main._hand.areas:
-		tiles.append_array(area)
-	return tiles
-
-
-func test_クリアすると拾った牌が控えに入り合間の画面に並ぶ():
-	var before: int = main._hand.areas[TileHand.BENCH].size()
+func test_クリアすると拾った牌が控えに並ぶ():
 	_clear_with_loot("123m")
 
-	assert_eq(_owned().size(), 16)
-	assert_eq(main._hand_view.tile_views(TileHand.BENCH).size(), before + 3)
+	assert_eq(main._hand.bench, Tile.parse("123m"))
+	assert_eq(main._hand_view.bench_views().size(), 3)
 
 
-func test_枠に作った3枚組が次のステージで武器になる():
-	main._hand = TileHand.new()
+func test_次のステージに進むと控えの牌は捨てられ手牌は残る():
 	_clear_with_loot("123m")
-	for tile in Tile.parse("123m"):
-		main._hand_view.drop({"tile": tile, "from": TileHand.BENCH}, 0)
+	var tiles: Array[int] = main._hand.tiles.duplicate()
 
 	main._start_button.pressed.emit()
 
-	assert_eq(main._stage_view.stage.weapons, [Stage.BASE_WEAPON] + HandWeapons.list(main._hand))
-	assert_eq(main._stage_view.stage.weapons.size(), 2)
+	assert_eq(main._hand.bench, [])
+	assert_eq(main._hand.tiles, tiles)
+
+
+func test_入れ替えた手牌が次のステージの武器になる():
+	_clear_with_loot("123m")
+	for i in 3:
+		main._hand_view.drop(TileHand.BENCH + i, i)
+
+	main._start_button.pressed.emit()
+
+	var weapons: Array[Dictionary] = main._stage_view.stage.weapons
+	assert_eq(weapons, [Stage.BASE_WEAPON] + HandWeapons.list(main._hand))
+	assert_almost_eq(weapons[1]["power"], 1.2, 0.001, "萬子の連番")
 	assert_same(main._stage_view.hand, main._hand, "戦闘中も手牌を表示する")
 
 
@@ -131,4 +134,5 @@ func test_力尽きると新しい山から13枚配り直す():
 	_finish(Stage.State.FAILED, 2)
 
 	assert_not_same(main._wall, wall)
-	assert_eq(_owned().size(), 13)
+	assert_eq(main._wall.remaining(), 136 - 13)
+	assert_eq(main._hand.bench, [])

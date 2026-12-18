@@ -1,30 +1,22 @@
 extends GutTest
-## 枠に入れた牌が武器になり、3枚組になるとボーナスが付く。
+## 手牌の3枚ずつが武器になり、3枚組になるとボーナスが付く。
 
 
-func _hand(slots: Array, pair := "") -> TileHand:
+func _hand(text: String) -> TileHand:
 	var hand := TileHand.new()
-	for i in slots.size():
-		hand.areas[i].assign(Tile.parse(slots[i]))
-	hand.areas[TileHand.PAIR].assign(Tile.parse(pair))
+	hand.deal(Tile.parse(text))
 	return hand
 
 
 func _weapon(text: String) -> Dictionary:
-	return HandWeapons.list(_hand([text]))[0]
+	return HandWeapons.list(_hand(text + "147m258p369s1z"))[0]
 
 
-func test_牌の入っている枠が武器になりペアの枠はならない():
-	var weapons := HandWeapons.list(_hand(["", "1m", "124p", "555s"], "11z"))
+func test_手牌の3枚ずつが4つの武器になる():
+	var weapons := HandWeapons.list(_hand("159m124p555s135z7z"))
 
-	assert_eq(weapons.map(func(w: Dictionary): return w["slot"]), [1, 2, 3])
-	assert_eq(weapons.map(func(w: Dictionary): return w["suit"]), ["m", "p", "s"])
-
-
-func test_組でなくても牌が多いほど威力が高い():
-	assert_gt(_weapon("1m")["power"], 0.0)
-	assert_gt(_weapon("15m")["power"], _weapon("1m")["power"])
-	assert_gt(_weapon("159m")["power"], _weapon("15m")["power"])
+	assert_eq(weapons.map(func(w: Dictionary): return w["slot"]), [0, 1, 2, 3])
+	assert_eq(weapons.map(func(w: Dictionary): return w["suit"]), ["m", "p", "s", "z"])
 
 
 func test_組になると威力にボーナスが掛かる():
@@ -36,7 +28,7 @@ func test_組になると威力にボーナスが掛かる():
 
 func test_種類が混ざった枠はいちばん多い種類の武器になる():
 	assert_eq(_weapon("1m23p")["suit"], "p")
-	assert_eq(_weapon("1m2p3s")["suit"], "m", "同じ枚数なら番号の小さい牌の種類")
+	assert_eq(_weapon("3s1m2p")["suit"], "m", "同じ枚数なら、並び順によらず番号の小さい牌の種類")
 
 
 func test_武器は戦闘で使う項目をすべて持つ():
@@ -59,9 +51,8 @@ func test_同じ牌3枚は連番より威力が高い():
 
 
 func test_完成すると全部の武器の威力に役の倍率が掛かる():
-	var slots := ["123m", "456m", "789p", "123s"]
-	var before := HandWeapons.list(_hand(slots))
-	var after := HandWeapons.list(_hand(slots, "11z"))
+	var before := HandWeapons.list(_hand("123m456m789p123s1z"))
+	var after := HandWeapons.list(_hand("123m456m789p123s11z"))
 
 	for i in 4:
 		assert_almost_eq(after[i]["power"], before[i]["power"] * 1.2, 0.001)

@@ -342,10 +342,10 @@ func _draw_hand() -> void:
 	for i in stage.weapons.size():
 		charges[stage.weapons[i]["slot"]] = stage.weapon_charge(i)
 		suits[stage.weapons[i]["slot"]] = stage.weapons[i]["suit"]
-	for slot in TileHand.BENCH:
+	for slot in TileHand.PAIR + 1:
 		var flash := flash_of(slot)
 		var row := Rect2(HAND_POSITION + Vector2(0, HAND_ROW_HEIGHT * slot),
-			Vector2(HAND_TILE.x * TileHand.capacity(slot), HAND_TILE.y))
+			Vector2(HAND_TILE.x * (2 if slot == TileHand.PAIR else TileHand.MELD_SIZE), HAND_TILE.y))
 		draw_rect(row.grow(3.0), COLOR_BAR_BACK)
 		if charges.has(slot):
 			var color: Color = PROJECTILE_COLORS[suits[slot]]
@@ -354,7 +354,7 @@ func _draw_hand() -> void:
 			var bar := Rect2(row.position + Vector2(0, row.size.y + 5.0), Vector2(row.size.x, 5.0))
 			draw_rect(bar.grow(1.0), COLOR_OUTLINE)
 			draw_rect(Rect2(bar.position, Vector2(bar.size.x * charges[slot], bar.size.y)), color)
-		var tiles := hand.areas[slot]
+		var tiles := hand.slot_tiles(slot)
 		for i in tiles.size():
 			var tile_rect := Rect2(row.position + Vector2(HAND_TILE.x * i, -5.0 * flash), HAND_TILE).grow(-1.5)
 			TileFace.draw(self, tile_rect, tiles[i])
