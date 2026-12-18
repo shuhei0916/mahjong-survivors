@@ -62,14 +62,14 @@ tools/dump_tree.sh [options]
 （`pos` / `rot` / `scale` / `rect` / `text` / `HIDDEN` / `modulate` / `z` / `color`）を表示する。
 
 ```bash
-tools/dump_tree.sh --depth=4                          # 起動直後（ステージ1の戦闘）の構成
+tools/dump_tree.sh --depth=4                          # 起動直後（配牌の画面）の構成
 tools/dump_tree.sh "--do=call:_start_stage;wait:60" --depth=1   # ステージを始めて1秒後
 tools/dump_tree.sh "--do=call:_start_stage;key:ESCAPE" --depth=4  # 一時停止メニュー
 ```
 
 ### このプロジェクトでよく使う操作
 
-- ステージを始める: `call:_start_stage`（合間の画面の GO ボタンと同じ。起動直後はすでにステージ1が始まっている）
+- ステージを始める: `call:_start_stage`（合間の画面の GO ボタンと同じ。起動直後は配牌の画面で、まだ始まっていない）
 - 合間の画面を出す: `call:_show_intermission`
 - 一時停止メニュー: `key:ESCAPE`
 - ステージ中のデバッグ表示（湧き方のグラフと敵の内訳）: `key:F3`
@@ -82,14 +82,14 @@ tools/dump_tree.sh "--do=call:_start_stage;key:ESCAPE" --depth=4  # 一時停止
 - `visual_stage_range.gd`: 見た目確認用。射程と素早さを伸ばしてステージを始め、射程の端に倒れない的を2体置いて弾を撃たせる（射程の円と飛んでいる弾を撮る）。環境変数 `RANGE` で射程に足す値（既定 200）、`PROJECTILES` で投射物の数（既定 1）、`PIERCE` で貫通（既定 0）
 - `finish_stage.gd`: 環境変数 `STAGE`（既定 10＝最後のステージ）をクリアした直後の状態を作り、合間の画面に移ったあとの次のステージ・ルート・メッセージを出力する。ランの完走の確認に使う（ヘッドレスで動く）
 - `visual_enemies.gd`: 見た目確認用。ステージ（`STAGE`、既定 8）を `SECONDS` 秒（既定 15）湧くに任せ（プレイヤーは倒れない）、突進の溜め・弾を撃つ敵・盲目と毒の敵を近くに置いて F3 のデバッグ表示（湧き方のグラフ）を出す
-- `hand_screen.gd`: 見た目確認用。環境変数 `HAND`・`BENCH`（`123m55z` の表記）の牌を持たせて合間の画面を出す。`CLICK=1` で控えの最初の牌を本物のマウス入力でクリックし、前後の枚数を出力する（**screenshot.sh で動かす**）
+- `hand_screen.gd`: 見た目確認用。環境変数 `HAND`（`123m,55p,,789s,11z` のように武器の枠4つとペアの枠をカンマで区切る）と `BENCH`（`123m55z`）の牌を持たせて合間の画面を出す。`TO=0`〜`4` で控えの最初の牌を本物のマウス入力でその枠（0〜3 武器 / 4 ペア）へドラッグ＆ドロップし、前後の牌を出力する（**screenshot.sh で動かす**）。`HOLD=1` なら落とす手前で止める
 - `visual_drops.gd`: 見た目確認用。プレイヤーの周りに34種類の牌を落とす
 - `sound_log.gd`: 効果音の確認用。ステージを環境変数 `SECONDS`（既定 15）秒遊ばせて鳴った効果音の回数を出し、続けて合間の画面の GO ボタンで鳴る音を出す（ヘッドレスで動く）
 
 ## スクリーンショット（描画の確認）
 
 ```bash
-tools/screenshot.sh "--do=wait:10;shot:<scratchpad の絶対パス>/start.png;wait:300;shot:<scratchpad の絶対パス>/stage.png" --depth=0
+tools/screenshot.sh "--do=wait:10;shot:<scratchpad の絶対パス>/hand.png;call:_start_stage;wait:300;shot:<scratchpad の絶対パス>/stage.png" --depth=0
 ```
 
 - 引数は dump_tree.sh と同じで、`shot:<絶対パス.png>` ステップで画面を保存する（Read で画像を見られる）。1回の起動で何枚でも撮れる。

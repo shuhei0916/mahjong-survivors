@@ -1,48 +1,102 @@
 class_name HandView
 extends VBoxContainer
-## 戦闘後の画面で、手牌と控えの牌を並べる。控えの牌を押すと手牌に入り、手牌の牌を押すと控えに戻る。
-## 手牌は揃った組ごとにまとめ、その下に効果を出す。完成していれば役と倍率も出す。
+## 戦闘の合間の画面で、武器の枠4つ・ペアの枠・控えを並べる。牌はドラッグ＆ドロップで動かす。
+## いっぱいの枠には、入れ替えたい牌の上に落とす。枠の下には、できた武器か、揃っていない理由を出す。
 
 ## 牌を動かした
 signal changed
-## 手牌がいっぱいで入れられなかった
+## 枠がいっぱいで入れられなかった
 signal denied
 
-const COLOR_EFFECT := Color("7ee07e")
+const COLOR_WEAPON := Color("7ee07e")
 const COLOR_COMPLETE := Color("f2c14e")
+const COLOR_BAD := Color("ff8a7a")
 const COLOR_HINT := Color("8a8fa0")
+const COLOR_SLOT := Color("14151a")
+const SLOT_PADDING := 8
 
-var _tiles: TileHand
-var _hand_title := Label.new()
-var _groups := HBoxContainer.new()
-## 役と倍率、または完成までの案内
+var _hand: TileHand
+## 威力の表示に使う、プレイヤーの攻撃力
+var _attack := 0.0
+## 場所ごとの、牌を並べる入れ物
+var _rows: Array[Container] = []
+## 枠ごとの、下に出す文
+var _statuses: Array[Label] = []
 var _summary := Label.new()
 var _bench_title := Label.new()
-var _bench := HFlowContainer.new()
 
 
 func _init() -> void:
-	add_theme_constant_override("separation", 8)
-	add_child(_hand_title)
-	_groups.add_theme_constant_override("separation", 12)
-	# 牌がないときも控えの位置が動かないよう、効果の行まで含めた高さを空けておく
-	_groups.custom_minimum_size.y = TileButton.TILE_SIZE.y + 28
-	add_child(_groups)
+	add_theme_constant_override("separation", 10)
+	var slots := HBoxContainer.new()
+	slots.add_theme_constant_override("separation", 10)
+	add_child(slots)
+	for i in TileHand.MELD_SLOTS:
+		slots.add_child(_make_slot(i, "武器%d" % (i + 1)))
+	slots.add_child(_make_slot(TileHand.PAIR, "ペア"))
 	add_child(_summary)
 	add_child(_bench_title)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(scroll)
-	_bench.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_bench.add_theme_constant_override("h_separation", 2)
-	_bench.add_theme_constant_override("v_separation", 4)
-	scroll.add_child(_bench)
-	_add_hint("牌をクリックで手牌と控えを入れ替え　3枚組（同じ種類の連番か、同じ牌3枚）を作ると強くなる")
+	add_child(_make_bench())
+	var types := PackedStringArray()
+	for suit in HandWeapons.TYPES:
+		var suit_name: String = Tile.SUIT_LABELS.get(suit, "字牌")
+		types.append("%s=%s（%s）" % [suit_name, HandWeapons.TYPES[suit]["name"], HandWeapons.TYPES[suit]["trait"]])
+	_add_hint("牌をドラッグして枠に入れる。同じ種類の連番か、同じ牌3枚で武器になる\n武器　" + "　".join(types))
 	var yaku := PackedStringArray()
-	for name in Yaku.YAKU:
-		yaku.append("%s %d翻: %s" % [name, Yaku.YAKU[name]["han"], Yaku.YAKU[name]["condition"]])
+	for yaku_name in Yaku.YAKU:
+		yaku.append("%s %d翻: %s" % [yaku_name, Yaku.YAKU[yaku_name]["han"], Yaku.YAKU[yaku_name]["condition"]])
 	_add_hint("役　" + "　".join(yaku))
+
+
+func _make_slot(area: int, title: String) -> Control:
+	var column := VBoxContainer.new()
+	var title_label := Label.new()
+	title_label.text = title
+	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(title_label)
+	var panel := _make_panel(area)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 0)
+	row.custom_minimum_size = Vector2(TileView.TILE_SIZE.x * TileHand.capacity(area), TileView.TILE_SIZE.y)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(row)
+	_rows.append(row)
+	column.add_child(panel)
+	var status := Label.new()
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_statuses.append(status)
+	column.add_child(status)
+	return column
+
+
+func _make_bench() -> Control:
+	var panel := _make_panel(TileHand.BENCH)
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# 牌のない所に落としても、後ろの枠が受け取れるようにする
+	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	panel.add_child(scroll)
+	var flow := HFlowContainer.new()
+	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	flow.mouse_filter = Control.MOUSE_FILTER_PASS
+	flow.add_theme_constant_override("h_separation", 2)
+	flow.add_theme_constant_override("v_separation", 4)
+	scroll.add_child(flow)
+	_rows.append(flow)
+	return panel
+
+
+## 牌を落とせる場所。
+func _make_panel(area: int) -> PanelContainer:
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = COLOR_SLOT
+	style.set_corner_radius_all(6)
+	style.set_content_margin_all(SLOT_PADDING)
+	panel.add_theme_stylebox_override("panel", style)
+	panel.set_drag_forwarding(Callable(), _can_drop, func(_at: Vector2, data: Variant): drop(data, area))
+	return panel
 
 
 func _add_hint(text: String) -> void:
@@ -54,109 +108,93 @@ func _add_hint(text: String) -> void:
 	add_child(hint)
 
 
-func show_tiles(tiles: TileHand) -> void:
-	_tiles = tiles
+func show_hand(hand: TileHand, attack: float) -> void:
+	_hand = hand
+	_attack = attack
 	_refresh()
 
 
-## 手牌のボタン。組になった牌が先、余りがあとに並ぶ。
-func hand_buttons() -> Array[TileButton]:
-	var buttons: Array[TileButton] = []
-	for group in _groups.get_children():
-		buttons.append_array(_buttons_in(group.get_child(0)))
-	return buttons
+## その場所に並べている牌。
+func tile_views(area: int) -> Array[TileView]:
+	var views: Array[TileView] = []
+	views.assign(_rows[area].get_children())
+	return views
 
 
-func bench_buttons() -> Array[TileButton]:
-	return _buttons_in(_bench)
-
-
-## 組の下に出している効果。
-func group_texts() -> Array[String]:
-	var texts: Array[String] = []
-	for group in _groups.get_children():
-		if group.get_child_count() > 1:
-			texts.append(group.get_child(1).text)
-	return texts
+func status_text(area: int) -> String:
+	return _statuses[area].text
 
 
 func summary_text() -> String:
 	return _summary.text
 
 
-func _buttons_in(container: Node) -> Array[TileButton]:
-	var buttons: Array[TileButton] = []
-	buttons.assign(container.get_children())
-	return buttons
-
-
-func _refresh() -> void:
-	_clear(_groups)
-	_clear(_bench)
-	_hand_title.text = "手牌　%d / %d" % [_tiles.hand.size(), HandJudge.HAND_SIZE]
-	_bench_title.text = "控え　%d枚" % _tiles.bench.size()
-	var found := HandEffects.split(_tiles.hand)
-	for group in found["groups"]:
-		_add_group(group["tiles"], Stats.describe([group["effect"]]))
-	if not found["rest"].is_empty():
-		_add_group(found["rest"], "")
-	_refresh_summary()
-	for tile in _tiles.bench:
-		_bench.add_child(_make_button(tile, _equip))
-
-
-func _refresh_summary() -> void:
-	var yaku := Yaku.list(_tiles.hand)
-	_summary.add_theme_color_override("font_color", COLOR_HINT if yaku.is_empty() else COLOR_COMPLETE)
-	if not yaku.is_empty():
-		var names := PackedStringArray(yaku.map(func(y: Dictionary): return "%s %d翻" % [y["name"], y["han"]]))
-		_summary.text = "完成！　%s　→　効果 ×%.1f" % ["・".join(names), Yaku.multiplier(_tiles.hand)]
+## ドラッグしてきた牌 {"tile", "from"} を area に落とす。onto は落とした先にあった牌。
+func drop(data: Dictionary, area: int, onto := -1) -> void:
+	if data["from"] == area:
 		return
-	var missing := HandJudge.HAND_SIZE - _tiles.hand.size()
-	var state := "あと%d枚" % missing if missing > 0 else "まだ完成していません"
-	_summary.text = "%s　3枚組4つとペア1つ（またはペア7組）で完成し、役の倍率が付く" % state
-
-
-func _add_group(tiles: Array[int], effect: String) -> void:
-	var group := VBoxContainer.new()
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 0)
-	group.add_child(row)
-	for tile in tiles:
-		row.add_child(_make_button(tile, _unequip))
-	if effect != "":
-		var label := Label.new()
-		label.text = effect
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_color_override("font_color", COLOR_EFFECT)
-		group.add_child(label)
-	_groups.add_child(group)
-
-
-func _make_button(tile: int, on_pressed: Callable) -> TileButton:
-	var button := TileButton.new(tile)
-	button.pressed.connect(on_pressed.bind(tile))
-	return button
-
-
-func _equip(tile: int) -> void:
-	_moved(_tiles.equip(tile))
-
-
-func _unequip(tile: int) -> void:
-	_moved(_tiles.unequip(tile))
-
-
-func _moved(success: bool) -> void:
-	if success:
+	if _hand.move(data["tile"], data["from"], area, onto):
 		_refresh()
 		changed.emit()
 	else:
 		denied.emit()
 
 
-## 押されたボタン自身の処理中にも呼ばれるので、その場では解放しない。
-func _clear(container: Node) -> void:
-	for child in container.get_children():
-		container.remove_child(child)
-		child.queue_free()
+func _can_drop(_at: Vector2, data: Variant) -> bool:
+	return data is Dictionary and data.has("tile") and data.has("from")
+
+
+func _refresh() -> void:
+	for area in _rows.size():
+		# ドラッグ元の牌の処理中にも呼ばれるので、その場では解放しない
+		for child in _rows[area].get_children():
+			_rows[area].remove_child(child)
+			child.queue_free()
+		for tile in _hand.areas[area]:
+			_rows[area].add_child(_make_tile(tile, area))
+	for area in _statuses.size():
+		_refresh_status(area)
+	_refresh_summary()
+	_bench_title.text = "控え　%d枚" % _hand.areas[TileHand.BENCH].size()
+
+
+func _make_tile(tile: int, area: int) -> TileView:
+	var view := TileView.new(tile)
+	view.set_drag_forwarding(_start_drag.bind(view, area), _can_drop,
+		func(_at: Vector2, data: Variant): drop(data, area, tile))
+	return view
+
+
+func _start_drag(_at: Vector2, view: TileView, area: int) -> Dictionary:
+	# 牌の中心をカーソルに合わせて見せる
+	var preview := Control.new()
+	var face := TileView.new(view.tile)
+	face.position = -TileView.TILE_SIZE / 2.0
+	preview.add_child(face)
+	view.set_drag_preview(preview)
+	return {"tile": view.tile, "from": area}
+
+
+func _refresh_status(area: int) -> void:
+	var missing := TileHand.capacity(area) - _hand.areas[area].size()
+	var text := "あと%d枚" % missing
+	var color := COLOR_HINT
+	if missing == 0 and area == TileHand.PAIR:
+		text = "ペア" if _hand.has_pair() else "ペアでない"
+		color = COLOR_WEAPON if _hand.has_pair() else COLOR_BAD
+	elif missing == 0:
+		var weapon := HandWeapons.of_slot(_hand, area)
+		text = "組になっていない" if weapon.is_empty() else HandWeapons.describe(weapon, _attack)
+		color = COLOR_BAD if weapon.is_empty() else COLOR_WEAPON
+	_statuses[area].text = text
+	_statuses[area].add_theme_color_override("font_color", color)
+
+
+func _refresh_summary() -> void:
+	var yaku := Yaku.list(_hand)
+	_summary.add_theme_color_override("font_color", COLOR_HINT if yaku.is_empty() else COLOR_COMPLETE)
+	if yaku.is_empty():
+		_summary.text = "武器4つとペアが揃って完成すると、役に応じて全部の武器が強くなる"
+		return
+	var names := PackedStringArray(yaku.map(func(y: Dictionary): return "%s %d翻" % [y["name"], y["han"]]))
+	_summary.text = "完成！　%s　→　全部の武器の威力 ×%.1f" % ["・".join(names), Yaku.multiplier(_hand)]

@@ -3,6 +3,7 @@ extends RefCounted
 
 
 func run(scene: Node) -> void:
+	scene._start_stage()
 	var stage: Stage = scene._stage_view.stage
 	stage.spawning = false
 	for tile in Tile.KINDS:

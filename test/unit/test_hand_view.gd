@@ -1,87 +1,92 @@
 extends GutTest
-## 戦闘後の画面で、手牌と控えを表示してクリックで入れ替える。
+## 戦闘の合間の画面で、武器の枠・ペアの枠・控えの牌をドラッグ＆ドロップで動かす。
 
-var tiles: TileHand
+var hand: TileHand
 var view: HandView
 
 
 func before_each():
-	tiles = TileHand.new()
+	hand = TileHand.new()
 	view = add_child_autofree(HandView.new())
 	watch_signals(view)
 
 
-func _show(hand: String, bench: String) -> void:
-	tiles.hand = Tile.parse(hand)
-	tiles.bench = Tile.parse(bench)
-	view.show_tiles(tiles)
+func _show(slots: Array, pair: String, bench: String) -> void:
+	for i in slots.size():
+		hand.areas[i].assign(Tile.parse(slots[i]))
+	hand.areas[TileHand.PAIR].assign(Tile.parse(pair))
+	hand.areas[TileHand.BENCH].assign(Tile.parse(bench))
+	view.show_hand(hand, 10.0)
 
 
-func _tiles_of(buttons: Array[TileButton]) -> Array:
-	return buttons.map(func(b: TileButton): return b.tile)
+func _shown(area: int) -> Array:
+	return view.tile_views(area).map(func(v: TileView): return v.tile)
 
 
-func test_手牌と控えの牌を並べる():
-	_show("12m", "5p7z")
-
-	assert_eq(_tiles_of(view.hand_buttons()), Tile.parse("12m"))
-	assert_eq(_tiles_of(view.bench_buttons()), Tile.parse("5p7z"))
+func _drag(tile: String, from: int) -> Dictionary:
+	return {"tile": Tile.parse(tile)[0], "from": from}
 
 
-func test_控えの牌を押すと手牌に入る():
-	_show("", "5p7z")
+func test_枠と控えの牌を並べる():
+	_show(["123m", "", "5p"], "77z", "19s")
 
-	view.bench_buttons()[0].pressed.emit()
+	assert_eq(_shown(0), Tile.parse("123m"))
+	assert_eq(_shown(2), Tile.parse("5p"))
+	assert_eq(_shown(TileHand.PAIR), Tile.parse("77z"))
+	assert_eq(_shown(TileHand.BENCH), Tile.parse("19s"))
 
-	assert_eq(tiles.hand, Tile.parse("5p"))
-	assert_eq(_tiles_of(view.hand_buttons()), Tile.parse("5p"))
-	assert_eq(_tiles_of(view.bench_buttons()), Tile.parse("7z"))
+
+func test_控えの牌を枠に落とすと移り変わったことを知らせる():
+	_show(["12m"], "", "3m")
+
+	view.drop(_drag("3m", TileHand.BENCH), 0)
+
+	assert_eq(_shown(0), Tile.parse("123m"))
+	assert_eq(_shown(TileHand.BENCH), [])
 	assert_signal_emit_count(view, "changed", 1)
 
 
-func test_手牌の牌を押すと控えに戻る():
-	_show("5p", "")
+func test_いっぱいの枠の牌の上に落とすと入れ替わる():
+	_show(["124m"], "", "3m")
 
-	view.hand_buttons()[0].pressed.emit()
+	view.drop(_drag("3m", TileHand.BENCH), 0, Tile.parse("4m")[0])
 
-	assert_eq(_tiles_of(view.hand_buttons()), [])
-	assert_eq(_tiles_of(view.bench_buttons()), Tile.parse("5p"))
-	assert_signal_emit_count(view, "changed", 1)
+	assert_eq(_shown(0), Tile.parse("123m"))
+	assert_eq(_shown(TileHand.BENCH), Tile.parse("4m"))
 
 
-func test_手牌がいっぱいなら入らず断られたことを知らせる():
-	_show("123456789m12345p", "7z")
+func test_入らない枠に落とすと断られたことを知らせる():
+	_show(["124m"], "", "3m")
 
-	view.bench_buttons()[0].pressed.emit()
+	view.drop(_drag("3m", TileHand.BENCH), 0)
 
-	assert_eq(tiles.hand.size(), 14)
 	assert_signal_emit_count(view, "denied", 1)
 	assert_signal_not_emitted(view, "changed")
 
 
-func test_揃った3枚組をまとめて並べ効果を出す():
-	_show("159m111z", "")
+func test_元の場所に落としたときは何も起きない():
+	_show(["124m"], "", "")
 
-	assert_eq(_tiles_of(view.hand_buttons()), Tile.parse("111z159m"), "組が先、余りがあと")
-	assert_eq(view.group_texts(), [Stats.describe(HandEffects.calculate(Tile.parse("111z")))])
+	view.drop(_drag("4m", 0), 0, Tile.parse("1m")[0])
+
+	assert_signal_not_emitted(view, "denied")
+	assert_signal_not_emitted(view, "changed")
 
 
-func test_完成すると役と倍率を出し未完成なら完成の条件を出す():
-	_show("123m", "")
-	assert_string_contains(view.summary_text(), "あと11枚")
+func test_枠の下に武器か足りない枚数か組になっていないことを出す():
+	_show(["123m", "12p", "124s", ""], "12z", "")
 
-	_show("12345678911122m", "")
+	assert_eq(view.status_text(0), "剛弾 威力12")
+	assert_eq(view.status_text(1), "あと1枚")
+	assert_eq(view.status_text(2), "組になっていない")
+	assert_eq(view.status_text(3), "あと3枚")
+	assert_eq(view.status_text(TileHand.PAIR), "ペアでない")
+
+
+func test_完成すると役と倍率を出す():
+	_show(["123m", "456m", "789m", "111m"], "2m", "")
+	assert_string_contains(view.summary_text(), "完成すると")
+
+	_show(["123m", "456m", "789m", "111m"], "22m", "")
 	assert_string_contains(view.summary_text(), "清一色 6翻")
 	assert_string_contains(view.summary_text(), "×2.4")
-
-
-func test_14枚あっても完成していなければそう伝える():
-	_show("123456789m12346p", "")
-
-	assert_string_contains(view.summary_text(), "まだ完成していません")
-
-
-func test_七対子はペアごとにまとめて並べる():
-	_show("1133m2255p4477s66z", "")
-
-	assert_eq(view.group_texts().size(), 7)

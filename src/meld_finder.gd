@@ -23,6 +23,20 @@ static func tiles_of(meld: Dictionary) -> Array[int]:
 	return [tile, tile, tile]
 
 
+## 3枚の牌がどの組になっているか。"run"（連番）/ "triplet"（同じ牌3枚）/ ""（組でない）。
+static func kind_of(tiles: Array[int]) -> String:
+	if tiles.size() != 3:
+		return ""
+	var sorted := tiles.duplicate()
+	sorted.sort()
+	for kind in ["triplet", "run"]:
+		if kind == "run" and not Tile.can_start_run(sorted[0]):
+			continue
+		if tiles_of({"kind": kind, "tile": sorted[0]}) == sorted:
+			return kind
+	return ""
+
+
 ## tile 以降の牌の使い方をすべて試し、いちばんよい分け方を best に入れる。counts には余りが残る。
 static func _search(counts: Array[int], tile: int, melds: Array, best: Dictionary) -> void:
 	while tile < Tile.KINDS and counts[tile] == 0:

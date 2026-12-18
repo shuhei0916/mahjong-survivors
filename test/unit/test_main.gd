@@ -26,7 +26,14 @@ func _press_escape() -> void:
 	main._unhandled_input(event)
 
 
-func test_起動するとステージ1の戦闘から始まる():
+func test_起動すると13枚配られた手牌の画面から始まりGOでステージ1に進む():
+	assert_true(main._intermission.visible)
+	assert_false(main._stage_view.visible)
+	assert_eq(_owned().size(), 13)
+	assert_eq(main._wall.remaining(), 136 - 13)
+
+	main._start_button.pressed.emit()
+
 	assert_true(main._stage_view.visible)
 	assert_false(main._intermission.visible)
 	assert_eq(main._stage_view.stage.number, 1)
@@ -82,38 +89,45 @@ func _clear_with_loot(loot: String) -> void:
 	main._stage_view.finished.emit(stage)
 
 
+func _owned() -> Array[int]:
+	var tiles: Array[int] = []
+	for area in main._hand.areas:
+		tiles.append_array(area)
+	return tiles
+
+
 func test_クリアすると拾った牌が控えに入り合間の画面に並ぶ():
+	var before: int = main._hand.areas[TileHand.BENCH].size()
 	_clear_with_loot("123m")
 
-	assert_eq(main._tiles.bench, Tile.parse("123m"))
-	assert_eq(main._hand_view.bench_buttons().size(), 3)
+	assert_eq(_owned().size(), 16)
+	assert_eq(main._hand_view.tile_views(TileHand.BENCH).size(), before + 3)
 
 
-func test_手牌に3枚組を作ると次のステージで強くなる():
+func test_枠に作った3枚組が次のステージで武器になる():
+	main._hand = TileHand.new()
 	_clear_with_loot("123m")
-	for i in 3:
-		main._hand_view.bench_buttons()[0].pressed.emit()
-	assert_eq(main._stat_panel.row_controls("attack")[2].text, "13")
+	for tile in Tile.parse("123m"):
+		main._hand_view.drop({"tile": tile, "from": TileHand.BENCH}, 0)
 
 	main._start_button.pressed.emit()
 
-	assert_eq(Stats.calculate(main._stage_view.stage._effects)["attack"], 13.0)
+	assert_eq(main._stage_view.stage.weapons, [Stage.BASE_WEAPON] + HandWeapons.list(main._hand))
+	assert_eq(main._stage_view.stage.weapons.size(), 2)
 
 
 func test_山はランを通して同じものを使う():
-	var wall: TileWall = main._stage_view.stage._wall
+	var wall: TileWall = main._wall
 	_clear_with_loot("")
 	main._start_button.pressed.emit()
 
 	assert_same(main._stage_view.stage._wall, wall)
 
 
-func test_力尽きると牌を失い山も新しくなる():
-	var wall: TileWall = main._stage_view.stage._wall
+func test_力尽きると新しい山から13枚配り直す():
+	var wall: TileWall = main._wall
 	_clear_with_loot("123m")
 	_finish(Stage.State.FAILED, 2)
 
-	assert_eq(main._tiles.bench, [])
-	assert_eq(main._hand_view.bench_buttons().size(), 0)
-	main._start_button.pressed.emit()
-	assert_not_same(main._stage_view.stage._wall, wall)
+	assert_not_same(main._wall, wall)
+	assert_eq(_owned().size(), 13)

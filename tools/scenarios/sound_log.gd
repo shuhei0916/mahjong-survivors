@@ -4,6 +4,7 @@ extends RefCounted
 
 
 func run(scene: Node) -> void:
+	scene._start_stage()
 	var sound: SoundPlayer = scene._sound
 	var counts := {}
 	var seen := {}

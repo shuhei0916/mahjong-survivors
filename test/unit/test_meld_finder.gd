@@ -47,24 +47,7 @@ func test_それも同じなら同じ牌3枚が多い分け方を選ぶ():
 	_assert_found("111222333m", [_triplet("1m"), _triplet("2m"), _triplet("3m")], "")
 
 
-func test_完成形の判定と食い違わない():
-	# 組4つとペアに分かれることと、3枚組の完成形であることは同じ。1種類の牌だけのランダムな手で確かめる
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 1
-	var complete := 0
-	for i in 300:
-		var pool: Array[int] = []
-		for tile in 9:
-			for copy in 4:
-				pool.append(tile)
-		var tiles: Array[int] = []
-		for n in 14:
-			tiles.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
-		var found := MeldFinder.find(tiles)
-		var rest: Array = found["rest"]
-		var split: bool = found["melds"].size() == 4 and rest[0] == rest[1]
-		if Tile.counts(tiles).count(2) == 7:
-			continue
-		assert_eq(split, HandJudge.is_complete(tiles), str(tiles))
-		complete += 1 if split else 0
-	assert_gt(complete, 0, "完成した手も含めて確かめている")
+func test_3枚の牌がどの組になっているかを見分ける():
+	for pair in [["123m", "run"], ["312m", "run"], ["555z", "triplet"], ["789s", "run"],
+			["", ""], ["12m", ""], ["124m", ""], ["112m", ""], ["123z", ""], ["89m1p", ""], ["1111m", ""]]:
+		assert_eq(MeldFinder.kind_of(Tile.parse(pair[0])), pair[1], pair[0])

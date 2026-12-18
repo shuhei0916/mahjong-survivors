@@ -8,7 +8,6 @@ const YAKU := {
 	"ツモ": {"han": 1, "condition": "完成すれば必ず付く"},
 	"タンヤオ": {"han": 1, "condition": "2〜8だけ"},
 	"対々和": {"han": 2, "condition": "同じ牌3枚が4つ"},
-	"七対子": {"han": 2, "condition": "違うペア7組"},
 	"混一色": {"han": 3, "condition": "1種類と字牌だけ"},
 	"清一色": {"han": 6, "condition": "1種類だけ"},
 }
@@ -17,16 +16,15 @@ const MULTIPLIER_PER_HAN := 0.2
 
 
 ## 付いた役を {"name", "han"} の並びで返す。完成していなければ空。
-static func list(tiles: Array[int]) -> Array[Dictionary]:
+static func list(hand: TileHand) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if not HandJudge.is_complete(tiles):
+	if not hand.is_complete():
 		return result
+	var tiles := hand.slotted()
 	var names: Array[String] = ["ツモ"]
 	if tiles.all(_is_simple):
 		names.append("タンヤオ")
-	if is_seven_pairs(tiles):
-		names.append("七対子")
-	elif MeldFinder.find(tiles)["melds"].all(func(m: Dictionary): return m["kind"] == "triplet"):
+	if range(TileHand.MELD_SLOTS).all(func(i: int): return MeldFinder.kind_of(hand.areas[i]) == "triplet"):
 		names.append("対々和")
 	var suits := {}
 	for tile in tiles:
@@ -40,17 +38,12 @@ static func list(tiles: Array[int]) -> Array[Dictionary]:
 	return result
 
 
-static func han(tiles: Array[int]) -> int:
-	return list(tiles).reduce(func(total: int, yaku: Dictionary): return total + yaku["han"], 0)
+static func han(hand: TileHand) -> int:
+	return list(hand).reduce(func(total: int, yaku: Dictionary): return total + yaku["han"], 0)
 
 
-static func multiplier(tiles: Array[int]) -> float:
-	return 1.0 + MULTIPLIER_PER_HAN * han(tiles)
-
-
-## ペア7組としてだけ完成しているか。3枚組4つとペアにも分けられる手は、本物と同じくそちらとして扱う。
-static func is_seven_pairs(tiles: Array[int]) -> bool:
-	return HandJudge.is_complete(tiles) and MeldFinder.find(tiles)["melds"].size() < 4
+static func multiplier(hand: TileHand) -> float:
+	return 1.0 + MULTIPLIER_PER_HAN * han(hand)
 
 
 ## 2〜8の数牌か。
