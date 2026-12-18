@@ -62,6 +62,10 @@ const COUNT_GROWTH := 0.3
 const DURATION_START := 20.0
 const DURATION_GROWTH := 5.0
 const DURATION_MAX := 60.0
+## 湧く敵をすべて倒したときに落ちる牌の数の目安。どのステージでも同じくらい落ちるよう、落ちる確率はここから決める
+const DROPS_PER_STAGE := 8.0
+## 落ちた牌を拾える、プレイヤーの縁からの距離
+const PICKUP_RADIUS := 24.0
 
 ## 何ステージ目か。1から始まる
 var number: int
@@ -84,12 +88,22 @@ var history: Array[Dictionary] = []
 ## このステージで得たEXPと倒した敵の数
 var exp := 0
 var kills := 0
+## 敵を倒したときに牌が落ちる確率（テストで変えられる）
+var drop_chance: float
+## 地面に落ちている牌
+var drops: Array[StageDrop] = []
+## このステージで拾った牌
+var loot: Array[int] = []
 ## クリアしたときに画面から消した敵（消える演出用）。倒したことにはしない
 var despawned: Array[StageEnemy] = []
 
 var _effects: Array
 var _on_hits: Array
 var _rng := RandomNumberGenerator.new()
+## 落ちる牌を引く山
+var _wall: TileWall
+## ドロップ用の乱数。戦闘の乱数とは分け、ドロップの有無で戦闘の結果が変わらないようにする
+var _loot_rng := RandomNumberGenerator.new()
 var _attack_gauge := 0.0
 ## 自動で湧かせた敵の数
 var _auto_spawned := 0
@@ -98,16 +112,19 @@ var _next_history_time := HISTORY_INTERVAL
 var _exp_fraction := 0.0
 ## 表示用に記録した、弾が当たったときの位置・ダメージ・クリティカルかどうか。take_hits で取り出す
 var _hits: Array[Dictionary] = []
-## 効果音用に記録した出来事（shoot / hit / crit / kill / hurt / charge / enemy_shoot / clear / fail）。take_events で取り出す
+## 効果音用に記録した出来事（shoot / hit / crit / kill / hurt / charge / enemy_shoot / pickup / clear / fail）。take_events で取り出す
 var _events: Array[String] = []
 
 
-func _init(player_effects: Array, seed: int, p_number := 1) -> void:
+func _init(player_effects: Array, seed: int, p_number := 1, wall: TileWall = null) -> void:
 	number = p_number
 	duration = minf(DURATION_START + DURATION_GROWTH * (number - 1), DURATION_MAX)
 	_effects = player_effects
 	_on_hits = player_effects.filter(func(e: Dictionary): return e["type"] == "on_hit")
 	_rng.seed = seed
+	_loot_rng.seed = seed + 1
+	_wall = wall if wall != null else TileWall.new(seed)
+	drop_chance = minf(DROPS_PER_STAGE / expected_spawns(duration), 1.0)
 	player_max_hp = Stats.calculate(_effects)["hp"]
 	player_hp = player_max_hp
 
@@ -154,6 +171,7 @@ func step(delta: float, move: Vector2) -> void:
 	time += delta
 	player_position += move.limit_length(1.0) * Stats.calculate(_effects)["move_speed"] * delta
 	player_position = player_position.clamp(Vector2.ONE * PLAYER_RADIUS, ARENA_SIZE - Vector2.ONE * PLAYER_RADIUS)
+	_pick_up()
 	_regenerate(delta)
 	_player_attack(delta)
 	_move_projectiles(delta)
@@ -332,14 +350,28 @@ func _defeat(enemy: StageEnemy) -> void:
 	exp += whole
 	_exp_fraction -= whole
 	kills += 1
+	if _wall.remaining() > 0 and _loot_rng.randf() < drop_chance:
+		drops.append(StageDrop.new(enemy.position, _wall.draw()))
 
 
-## クリアしたときの後片付け。Brotato と同じく、画面上の敵と弾を消す。
+## プレイヤーの近くに落ちている牌を拾う。
+func _pick_up() -> void:
+	for drop in drops.duplicate():
+		if drop.position.distance_to(player_position) <= PLAYER_RADIUS + PICKUP_RADIUS:
+			drops.erase(drop)
+			loot.append(drop.tile)
+			_events.append("pickup")
+
+
+## クリアしたときの後片付け。Brotato と同じく、画面上の敵と弾を消し、拾い忘れた牌もすべて拾う。
 func _clear_field() -> void:
 	despawned = enemies.duplicate()
 	enemies.clear()
 	projectiles.clear()
 	enemy_projectiles.clear()
+	for drop in drops:
+		loot.append(drop.tile)
+	drops.clear()
 
 
 ## 前回取り出してから弾が当たった記録を返し、記録を空にする（ダメージの数値の表示用）。

@@ -528,3 +528,69 @@ func test_クリアと失敗の出来事を記録する():
 
 	assert_eq(cleared.take_events(), ["clear"])
 	assert_eq(failed.take_events(), ["hurt", "fail"])
+
+
+func test_敵を倒すとその場所に山から引いた牌が落ちる():
+	var wall := TileWall.new(1)
+	var expected := TileWall.new(1).draw()
+	var stage := Stage.new([NO_CRIT], 1, 1, wall)
+	stage.drop_chance = 1.0
+	var enemy := stage.spawn_enemy(Vector2(100, 100))
+
+	stage._defeat(enemy)
+
+	assert_eq(stage.drops.size(), 1)
+	assert_eq(stage.drops[0].position, enemy.position)
+	assert_eq(stage.drops[0].tile, expected)
+	assert_eq(wall.remaining(), 135)
+
+
+func test_ドロップ率が0なら牌は落ちない():
+	var stage := _stage()
+	stage.drop_chance = 0.0
+
+	stage._defeat(stage.spawn_enemy(Vector2.ZERO))
+
+	assert_eq(stage.drops.size(), 0)
+
+
+func test_山がなくなったら牌は落ちない():
+	var wall := TileWall.new(1)
+	while wall.remaining() > 0:
+		wall.draw()
+	var stage := Stage.new([], 1, 1, wall)
+	stage.drop_chance = 1.0
+
+	stage._defeat(stage.spawn_enemy(Vector2.ZERO))
+
+	assert_eq(stage.drops.size(), 0)
+
+
+func test_どのステージでも湧く敵をすべて倒したときの牌の数はほぼ同じ():
+	for number in range(1, StageRoute.LENGTH + 1):
+		var stage := Stage.new([], 1, number)
+		assert_almost_eq(stage.drop_chance * stage.expected_spawns(stage.duration), Stage.DROPS_PER_STAGE, 0.01)
+
+
+func test_落ちた牌に近づくと拾い出来事を記録する():
+	var stage := _stage()
+	stage.drops.append(StageDrop.new(stage.player_position + Vector2(200, 0), 5))
+
+	stage.step(0.1, Vector2.ZERO)
+	assert_eq(stage.loot, [])
+
+	# 移動速度200なので、1秒で拾える距離まで近づく
+	stage.step(1.0, Vector2.RIGHT)
+	assert_eq(stage.loot, [5])
+	assert_eq(stage.drops.size(), 0)
+	assert_eq(stage.take_events(), ["pickup"])
+
+
+func test_クリアすると地面に残った牌もすべて拾う():
+	var stage := _stage()
+	stage.drops.append(StageDrop.new(Vector2.ZERO, 5))
+
+	stage.step(stage.duration, Vector2.ZERO)
+
+	assert_eq(stage.loot, [5])
+	assert_eq(stage.drops.size(), 0)

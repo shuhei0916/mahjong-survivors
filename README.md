@@ -31,6 +31,7 @@ tools/screenshot.sh "--do=wait:10;shot:<絶対パス>.png" --depth=0   # 見え�
 | `src/stage.gd`（`stage_enemy.gd` / `stage_projectile.gd`） | 戦闘のロジック。描画から切り離してテストする |
 | `src/stage_view.gd` / `src/route_bar.gd` | 戦闘画面と HUD の描画 |
 | `src/tile.gd` / `src/hand_judge.gd` | 麻雀牌の番号と表記、手牌の完成形の判定 |
+| `src/tile_wall.gd` / `src/tile_hand.gd` / `src/stage_drop.gd` | 牌の山、手牌と控え、地面に落ちた牌 |
 | `src/meld_finder.gd` / `src/hand_effects.gd` | 手牌から3枚組を見つけ、ステータスの効果に変える |
 | `src/stats.gd` / `src/stat_panel.gd` | ステータスの計算と一覧表示 |
 | `src/player_level.gd` / `src/stage_route.gd` | レベルとEXP、ランの道のり |

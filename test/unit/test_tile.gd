@@ -14,3 +14,8 @@ func test_複数の種類を続けて書ける():
 
 func test_空の表記は牌なし():
 	assert_eq(Tile.parse(""), [])
+
+
+func test_牌の名前():
+	var names := Tile.parse("1m5p9s1234567z").map(Tile.label)
+	assert_eq(names, ["1萬", "5筒", "9索", "東", "南", "西", "北", "白", "發", "中"])

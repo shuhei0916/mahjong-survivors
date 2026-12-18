@@ -10,6 +10,9 @@ const HONOR_START := 27
 ## 表記の文字 -> その種類の最初の番号
 const SUIT_STARTS := {"m": 0, "p": 9, "s": 18, "z": HONOR_START}
 
+const SUIT_LABELS := {"m": "萬", "p": "筒", "s": "索"}
+const HONOR_LABELS: Array[String] = ["東", "南", "西", "北", "白", "發", "中"]
+
 
 ## 「123m456p789s11z」のような表記（m=萬子 p=筒子 s=索子 z=字牌）を牌の番号の並びにする。
 static func parse(text: String) -> Array[int]:
@@ -28,6 +31,13 @@ static func parse(text: String) -> Array[int]:
 ## 牌の種類を表す文字（m / p / s / z）。
 static func suit(tile: int) -> String:
 	return "mpsz"[mini(tile / SUIT_SIZE, 3)]
+
+
+## 「3萬」「東」のような名前。
+static func label(tile: int) -> String:
+	if tile >= HONOR_START:
+		return HONOR_LABELS[tile - HONOR_START]
+	return "%d%s" % [tile % SUIT_SIZE + 1, SUIT_LABELS[suit(tile)]]
 
 
 ## tile から始まる連番（tile, tile+1, tile+2）が作れるか。字牌と、種類をまたぐ並びは連番にならない。
