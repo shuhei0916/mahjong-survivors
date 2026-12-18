@@ -30,6 +30,7 @@ tools/screenshot.sh "--do=wait:10;shot:<絶対パス>.png" --depth=0   # 見え�
 | `src/main.gd` | 画面の組み立てとランの進行 |
 | `src/stage.gd`（`stage_enemy.gd` / `stage_projectile.gd`） | 戦闘のロジック。描画から切り離してテストする |
 | `src/stage_view.gd` / `src/route_bar.gd` | 戦闘画面と HUD の描画 |
+| `src/tile.gd` / `src/hand_judge.gd` | 麻雀牌の番号と表記、手牌の完成形の判定 |
 | `src/stats.gd` / `src/stat_panel.gd` | ステータスの計算と一覧表示 |
 | `src/player_level.gd` / `src/stage_route.gd` | レベルとEXP、ランの道のり |
 | `src/sfx.gd` / `src/sound_player.gd` | 効果音の合成と再生 |

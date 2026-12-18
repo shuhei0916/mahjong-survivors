@@ -1,0 +1,30 @@
+class_name Tile
+extends RefCounted
+## 麻雀牌の種類を 0〜33 の番号で表す。
+## 0〜8: 萬子1〜9 / 9〜17: 筒子1〜9 / 18〜26: 索子1〜9 / 27〜33: 字牌（東南西北白發中）
+
+const KINDS := 34
+const SUIT_SIZE := 9
+## この番号以降は字牌
+const HONOR_START := 27
+## 表記の文字 -> その種類の最初の番号
+const SUIT_STARTS := {"m": 0, "p": 9, "s": 18, "z": HONOR_START}
+
+
+## 「123m456p789s11z」のような表記（m=萬子 p=筒子 s=索子 z=字牌）を牌の番号の並びにする。
+static func parse(text: String) -> Array[int]:
+	var tiles: Array[int] = []
+	var digits: Array[int] = []
+	for character in text:
+		if SUIT_STARTS.has(character):
+			for digit in digits:
+				tiles.append(SUIT_STARTS[character] + digit - 1)
+			digits.clear()
+		else:
+			digits.append(character.to_int())
+	return tiles
+
+
+## tile から始まる連番（tile, tile+1, tile+2）が作れるか。字牌と、種類をまたぐ並びは連番にならない。
+static func can_start_run(tile: int) -> bool:
+	return tile < HONOR_START and tile % SUIT_SIZE <= SUIT_SIZE - 3
