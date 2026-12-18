@@ -64,3 +64,24 @@ func test_揃った3枚組をまとめて並べ効果を出す():
 
 	assert_eq(_tiles_of(view.hand_buttons()), Tile.parse("111z159m"), "組が先、余りがあと")
 	assert_eq(view.group_texts(), [Stats.describe(HandEffects.calculate(Tile.parse("111z")))])
+
+
+func test_完成すると役と倍率を出し未完成なら完成の条件を出す():
+	_show("123m", "")
+	assert_string_contains(view.summary_text(), "あと11枚")
+
+	_show("12345678911122m", "")
+	assert_string_contains(view.summary_text(), "清一色 6翻")
+	assert_string_contains(view.summary_text(), "×2.4")
+
+
+func test_14枚あっても完成していなければそう伝える():
+	_show("123456789m12346p", "")
+
+	assert_string_contains(view.summary_text(), "まだ完成していません")
+
+
+func test_七対子はペアごとにまとめて並べる():
+	_show("1133m2255p4477s66z", "")
+
+	assert_eq(view.group_texts().size(), 7)
