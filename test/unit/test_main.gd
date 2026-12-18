@@ -1,5 +1,5 @@
 extends GutTest
-## ゲームの進行（ステージ → 合間の画面 → 次のステージ）のテスト。
+## ゲームの進行（ウェーブ → 合間の画面 → 次のウェーブ）のテスト。
 
 var main: Control
 
@@ -26,12 +26,12 @@ func _press_escape() -> void:
 	main._unhandled_input(event)
 
 
-func test_起動すると13枚の手牌が配られた画面から始まりGOでステージ1に進む():
+func test_起動すると13枚の手牌が配られた画面から始まりGOでウェーブ1に進む():
 	assert_true(main._intermission.visible)
 	assert_false(main._stage_view.visible)
 	assert_false(main._message_label.visible, "説明文は出さない")
 	assert_false(main._hand.tiles.slice(0, 13).has(TileHand.NONE))
-	assert_eq(main._hand.bench, [])
+	assert_eq(main._hand.pool, [])
 	assert_eq(main._wall.remaining(), 136 - 13)
 
 	main._start_button.pressed.emit()
@@ -41,12 +41,12 @@ func test_起動すると13枚の手牌が配られた画面から始まりGOで
 	assert_eq(main._stage_view.stage.number, 1)
 
 
-func test_クリアすると合間の画面に移りEXPを得て次のステージに進める():
+func test_クリアすると合間の画面に移りEXPを得て次のウェーブに進める():
 	_finish(Stage.State.CLEARED, 1, 5)
 
 	assert_false(main._stage_view.visible)
 	assert_true(main._intermission.visible)
-	assert_eq(main._title_label.text, "ステージ 1 クリア！")
+	assert_eq(main._title_label.text, "ウェーブ 1 クリア！")
 	assert_eq(main._level.level, 2)
 
 	main._start_button.pressed.emit()
@@ -56,17 +56,17 @@ func test_クリアすると合間の画面に移りEXPを得て次のステー�
 	assert_eq(main._stage_view.stage.number, 2)
 
 
-func test_力尽きるとレベルもステージも最初に戻る():
+func test_力尽きるとレベルもウェーブも最初に戻る():
 	_finish(Stage.State.CLEARED, 1, 5)
 	_finish(Stage.State.FAILED, 2)
 
-	assert_eq(main._title_label.text, "ステージ 2 で力尽きた")
+	assert_eq(main._title_label.text, "ウェーブ 2 で力尽きた")
 	assert_eq(main._level.level, 1)
 	main._start_button.pressed.emit()
 	assert_eq(main._stage_view.stage.number, 1)
 
 
-func test_最後のステージをクリアするとラン完走で最初に戻る():
+func test_最後のウェーブをクリアするとラン完走で最初に戻る():
 	_finish(Stage.State.CLEARED, StageRoute.LENGTH)
 
 	assert_eq(main._title_label.text, "ラン完走！")
@@ -94,24 +94,24 @@ func _clear_with_loot(loot: String) -> void:
 func test_クリアすると拾った牌が並ぶ():
 	_clear_with_loot("123m")
 
-	assert_eq(main._hand.bench, Tile.parse("123m"))
-	assert_eq(main._hand_view.views(TileHand.Area.BENCH).size(), 3)
+	assert_eq(main._hand.pool, Tile.parse("123m"))
+	assert_eq(main._hand_view.views(TileHand.Area.POOL).size(), 3)
 
 
-func test_次のステージに進むと取らなかった牌は捨てられ手牌は残る():
+func test_次のウェーブに進むと取らなかった牌は捨てられ手牌は残る():
 	_clear_with_loot("123m")
 	var tiles: Array[int] = main._hand.tiles.duplicate()
 
 	main._start_button.pressed.emit()
 
-	assert_eq(main._hand.bench, [])
+	assert_eq(main._hand.pool, [])
 	assert_eq(main._hand.tiles, tiles)
 
 
-func test_入れ替えた手牌が次のステージの武器になる():
+func test_入れ替えた手牌が次のウェーブの武器になる():
 	_clear_with_loot("123m")
 	for i in 3:
-		main._hand_view.drop(TileHand.Area.BENCH, i, TileHand.Area.HAND, i)
+		main._hand_view.drop(TileHand.Area.POOL, i, TileHand.Area.HAND, i)
 
 	main._start_button.pressed.emit()
 
@@ -123,14 +123,14 @@ func test_入れ替えた手牌が次のステージの武器になる():
 
 func test_手牌が13枚でないとGOを押しても進めずエラーを出す():
 	_clear_with_loot("123m")
-	main._hand_view.click(TileHand.Area.BENCH, 0)
+	main._hand_view.click(TileHand.Area.POOL, 0)
 
 	main._start_button.pressed.emit()
 
 	assert_true(main._intermission.visible)
 	assert_false(main._stage_view.visible)
-	assert_string_contains(main._hand_view.count_text(), "13枚にしてください")
-	assert_eq(main._hand.bench.size(), 2, "拾った牌は捨てられない")
+	assert_string_contains(main._hand_view.error_text(), "13枚にしてください")
+	assert_eq(main._hand.pool.size(), 2, "拾った牌は捨てられない")
 
 	main._hand_view.click(TileHand.Area.HAND, 13)
 	main._start_button.pressed.emit()
@@ -153,4 +153,4 @@ func test_力尽きると新しい山から13枚配り直す():
 
 	assert_not_same(main._wall, wall)
 	assert_eq(main._wall.remaining(), 136 - 13)
-	assert_eq(main._hand.bench, [])
+	assert_eq(main._hand.pool, [])

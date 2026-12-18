@@ -2,8 +2,7 @@ extends GutTest
 ## 戦闘の合間の画面で、牌をクリックして取ったり捨てたりし、ドラッグして並べ替える。
 
 const HAND := TileHand.Area.HAND
-const BENCH := TileHand.Area.BENCH
-const DISCARDS := TileHand.Area.DISCARDS
+const POOL := TileHand.Area.POOL
 
 var hand: TileHand
 var view: HandView
@@ -15,9 +14,9 @@ func before_each():
 	watch_signals(view)
 
 
-func _show(tiles: String, bench := "") -> void:
+func _show(tiles: String, pool := "") -> void:
 	hand.deal(Tile.parse(tiles))
-	hand.bench.assign(Tile.parse(bench))
+	hand.pool.assign(Tile.parse(pool))
 	view.show_hand(hand)
 
 
@@ -29,23 +28,22 @@ func test_手牌と14枚目の空きと拾った牌を並べる():
 	_show("9m1z5p3m1z7s2m4p1m6p2z8s3z", "19s")
 
 	assert_eq(_shown(HAND), Tile.parse("9m1z5p3m1z7s2m4p1m6p2z8s3z") + [TileHand.NONE])
-	assert_eq(_shown(BENCH), Tile.parse("19s"))
-	assert_eq(_shown(DISCARDS), [])
+	assert_eq(_shown(POOL), Tile.parse("19s"))
 
 
-func test_拾った牌をクリックすると手牌に入り手牌をクリックすると捨て牌になる():
+func test_場の牌をクリックすると手牌に入り手牌をクリックすると場に捨てる():
 	_show("124m456p789s555z1m", "39m")
 
-	view.views(BENCH)[0].clicked.emit()
-	view.views(BENCH)[0].clicked.emit()
+	view.views(POOL)[0].clicked.emit()
+	view.views(POOL)[0].clicked.emit()
 	assert_eq(_shown(HAND), Tile.parse("124m456p789s555z1m39m"))
 
 	view.views(HAND)[14].clicked.emit()
 	view.views(HAND)[2].clicked.emit()
 	assert_eq(_shown(HAND), Tile.parse("123m456p789s555z1m") + [TileHand.NONE])
-	assert_eq(_shown(DISCARDS), Tile.parse("94m"))
+	assert_eq(_shown(POOL), Tile.parse("94m"))
 
-	view.views(DISCARDS)[0].clicked.emit()
+	view.views(POOL)[0].clicked.emit()
 	assert_eq(_shown(HAND), Tile.parse("123m456p789s555z19m"))
 	assert_signal_emit_count(view, "changed", 5)
 
@@ -62,7 +60,7 @@ func test_空いた所をクリックしても何も起きない():
 func test_これ以上取れないときは断られたことを知らせる():
 	_show("123456789m123456789p123456s", "7s")
 
-	view.click(BENCH, 0)
+	view.click(POOL, 0)
 
 	assert_signal_emit_count(view, "denied", 1)
 
@@ -70,9 +68,9 @@ func test_これ以上取れないときは断られたことを知らせる():
 func test_手牌の牌に重ねると入れ替わる():
 	_show("124m456p789s555z1m", "3m")
 
-	view.drop(BENCH, 0, HAND, 2)
+	view.drop(POOL, 0, HAND, 2)
 	assert_eq(_shown(HAND).slice(0, 3), Tile.parse("123m"))
-	assert_eq(_shown(BENCH), Tile.parse("4m"))
+	assert_eq(_shown(POOL), Tile.parse("4m"))
 
 	view.drop(HAND, 0, HAND, 1)
 	assert_eq(_shown(HAND).slice(0, 3), Tile.parse("213m"))
@@ -81,11 +79,11 @@ func test_手牌の牌に重ねると入れ替わる():
 func test_手牌の空いた所に落とすと取り手牌から外に落とすと捨てる():
 	_show("124m456p789s555z1m", "3m")
 
-	view.drop(BENCH, 0, HAND, 13)
+	view.drop(POOL, 0, HAND, 13)
 	assert_eq(_shown(HAND), Tile.parse("124m456p789s555z13m"))
 
-	view.drop(HAND, 13, DISCARDS)
-	assert_eq(_shown(DISCARDS), Tile.parse("3m"))
+	view.drop(HAND, 13, POOL)
+	assert_eq(_shown(POOL), Tile.parse("3m"))
 
 
 func test_組になった枠だけに得られる倍率を出す():
@@ -107,28 +105,16 @@ func test_完成したときだけ役と倍率を出す():
 	assert_string_contains(view.summary_text(), "×2.4")
 
 
-func test_手牌の枚数とあと何枚捨てるかを出す():
+func test_枚数の警告は次へ進めなかったときだけ出て牌を動かすと消える():
 	_show("124m456p789s555z1m", "39m")
-	assert_eq(view.count_text(), "手牌 13枚")
-
-	view.click(BENCH, 0)
-	view.click(BENCH, 0)
-	assert_eq(view.count_text(), "手牌 15枚　あと2枚捨てる")
-
-	for i in 3:
-		view.click(HAND, 0)
-	assert_eq(view.count_text(), "手牌 12枚　あと1枚足りない")
-
-
-func test_進めないときのエラーは牌を動かすと消える():
-	_show("124m456p789s555z1m", "39m")
-	view.click(BENCH, 0)
+	view.click(POOL, 0)
+	assert_eq(view.error_text(), "")
 
 	view.show_error()
-	assert_string_contains(view.count_text(), "13枚にしてください")
+	assert_string_contains(view.error_text(), "今は14枚")
 
-	view.click(HAND, 0)
-	assert_eq(view.count_text(), "手牌 13枚")
+	view.click(POOL, 0)
+	assert_eq(view.error_text(), "")
 
 
 func test_牌に重ねると武器の特徴と組の効果とクリックの働きが分かる():
@@ -142,7 +128,7 @@ func test_牌に重ねると武器の特徴と組の効果とクリックの働�
 	var loose := view.views(HAND)[3].description
 	assert_string_contains(loose, HandWeapons.TYPES["m"]["trait"])
 	assert_string_contains(loose, "連番か同じ牌3枚")
-	var picked := view.views(BENCH)[0].description
+	var picked := view.views(POOL)[0].description
 	assert_string_contains(picked, HandWeapons.TYPES["s"]["trait"])
 	assert_string_contains(picked, "クリックで手牌へ")
 	assert_eq(view.views(HAND)[13].description, "")
@@ -159,7 +145,7 @@ func test_カーソルを重ねている間だけ手牌や枚数を隠さない�
 
 	assert_true(view._tip.visible)
 	assert_eq(view._tip_label.text, tile.description)
-	assert_lt(view._tip.get_global_rect().end.y, view._count.get_global_rect().position.y)
+	assert_lt(view._tip.get_global_rect().end.y, view._error.get_global_rect().position.y)
 
 	tile.mouse_exited.emit()
 	assert_false(view._tip.visible)

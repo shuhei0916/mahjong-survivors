@@ -1,12 +1,12 @@
 extends Control
-## ゲームの進行と画面の切り替え。配られた牌を並べる画面から始まり、ステージ（戦闘）と交互に進む。
-## 合間の画面では、拾った牌を手牌に取り、いらない牌を捨てて13枚に戻し、並べ替えて武器を組み立てる。
+## ゲームの進行と画面の切り替え。配られた牌を並べる画面から始まり、ウェーブ（戦闘）と交互に進む。
+## 合間の画面では、場に並んだ拾った牌を手牌に取り、いらない牌を場に捨てて13枚に戻し、並べ替えて武器を組み立てる。
 
 ## 持っている牌と、敵が落とす牌の山。どちらもランをやり直すと新しくなる
 var _hand: TileHand
 var _wall: TileWall
 var _level := PlayerLevel.new()
-## 次に挑むステージ
+## 次に挑むウェーブ
 var _stage_number := 1
 
 var _stage_view: StageView
@@ -23,7 +23,7 @@ var _sound: SoundPlayer
 
 
 func _ready() -> void:
-	# 一時停止中も Esc を受け取れるようにする。ステージだけは一時停止で止まる
+	# 一時停止中も Esc を受け取れるようにする。ウェーブだけは一時停止で止まる
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_ui()
 	_reset_run()
@@ -153,7 +153,7 @@ func _start_stage() -> void:
 		_sound.play("deny")
 		_hand_view.show_error()
 		return
-	_hand.clear_leftovers()
+	_hand.clear_pool()
 	_intermission.hide()
 	_stage_view.show()
 	_stage_view.start(Stage.new([], randi(), _stage_number, _wall, HandWeapons.list(_hand)), _level, _hand)
@@ -166,7 +166,7 @@ func _show_intermission() -> void:
 	_message_label.visible = _message_label.text != ""
 	_level_label.text = "レベル %d　（EXP %d / %d）" % [_level.level, _level.exp, _level.exp_to_next()]
 	_hand_view.show_hand(_hand)
-	_start_button.text = "GO\nステージ %d / %d" % [_stage_number, StageRoute.LENGTH]
+	_start_button.text = "GO\nウェーブ %d / %d" % [_stage_number, StageRoute.LENGTH]
 	_refresh_start_button()
 	_intermission.show()
 
@@ -180,17 +180,17 @@ func _refresh_start_button() -> void:
 func _on_stage_finished(stage: Stage) -> void:
 	if stage.state == Stage.State.FAILED:
 		_reset_run()
-		_title_label.text = "ステージ %d で力尽きた" % stage.number
-		_message_label.text = "ステージ1からやり直します"
+		_title_label.text = "ウェーブ %d で力尽きた" % stage.number
+		_message_label.text = "ウェーブ1からやり直します"
 	elif StageRoute.is_last(stage.number):
 		_reset_run()
 		_title_label.text = "ラン完走！"
-		_message_label.text = "全%dステージをクリア。ステージ1からやり直します" % StageRoute.LENGTH
+		_message_label.text = "全%dウェーブをクリア。ウェーブ1からやり直します" % StageRoute.LENGTH
 	else:
 		var gained := _level.add_exp(stage.exp)
 		_hand.gain(stage.loot)
 		_stage_number = stage.number + 1
-		_title_label.text = "ステージ %d クリア！" % stage.number
+		_title_label.text = "ウェーブ %d クリア！" % stage.number
 		_message_label.text = "%d体撃破　EXP +%d　レベル +%d　牌 +%d" % [stage.kills, stage.exp, gained, stage.loot.size()]
 	_show_intermission()
 

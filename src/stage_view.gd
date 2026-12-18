@@ -1,6 +1,6 @@
 class_name StageView
 extends Control
-## ステージを描画し、WASD／矢印キーの入力でプレイヤーを動かす。Brotato の戦闘画面を参考にする。
+## ウェーブを描画し、WASD／矢印キーの入力でプレイヤーを動かす。Brotato の戦闘画面を参考にする。
 ## 決着したら（Brotato に倣い）敵を消して見出しを出し、END_DELAY 秒の演出のあとに finished を出す。演出の間も描画は続ける。
 ## F3 でデバッグ表示（湧き方のグラフと敵の内訳）を切り替える。
 ## アリーナは画面の高さいっぱいに拡大縮小して中央に描き、その上に HUD（左上の HP・EXP バー、上部のルートと残り時間）を重ねる。
@@ -63,11 +63,11 @@ const COLOR_CLEAR := Color("ffe680")
 const COLOR_FAILED := Color("ff6b6b")
 
 var stage: Stage
-## ステージ中のEXPを足したレベルを出すための、ステージ開始時のレベル
+## ウェーブ中のEXPを足したレベルを出すための、ウェーブ開始時のレベル
 var level: PlayerLevel
 ## 下の中央に表示する手牌。null なら出さない
 var hand: TileHand
-## ステージで起きた出来事の効果音を鳴らす先。null なら鳴らさない
+## ウェーブで起きた出来事の効果音を鳴らす先。null なら鳴らさない
 var sound: SoundPlayer
 ## F3 で切り替えるデバッグ表示
 var debug_visible := false
@@ -107,7 +107,7 @@ func start(p_stage: Stage, p_level: PlayerLevel = null, p_hand: TileHand = null)
 	queue_redraw()
 
 
-## 進行中のステージを止める（ステージの合間の画面に移るとき）。
+## 進行中のウェーブを止める（ウェーブの合間の画面に移るとき）。
 func stop() -> void:
 	stage = null
 
@@ -146,7 +146,7 @@ func _play_sounds() -> void:
 func ending_text() -> String:
 	if stage == null or _end_time < 0.0:
 		return ""
-	return "ステージクリア！" if stage.state == Stage.State.CLEARED else "力尽きた…"
+	return "ウェーブクリア！" if stage.state == Stage.State.CLEARED else "力尽きた…"
 
 
 func _update_flashes(delta: float) -> void:
@@ -197,12 +197,12 @@ func debug_lines() -> Array[String]:
 	for kind in kind_weights:
 		weights.append("%s %.2f" % [KIND_LABELS[kind], kind_weights[kind]])
 	return [
-		"デバッグ（F3）　ステージ %d　%.1f / %.0f 秒" % [stage.number, stage.time, stage.duration],
+		"デバッグ（F3）　ウェーブ %d　%.1f / %.0f 秒" % [stage.number, stage.time, stage.duration],
 		"毎秒の湧く数 %.2f（始め %.2f → 終わり %.2f）" % [stage.spawn_rate(stage.time), stage.spawn_rate(0.0), stage.spawn_rate(stage.duration)],
-		"湧いた数 %d（予定 %.1f / ステージ全体 %.1f）" % [stage.spawned, stage.expected_spawns(stage.time), stage.expected_spawns(stage.duration)],
+		"湧いた数 %d（予定 %.1f / ウェーブ全体 %.1f）" % [stage.spawned, stage.expected_spawns(stage.time), stage.expected_spawns(stage.duration)],
 		"画面上の敵 %d（%s）" % [stage.enemies.size(), "　".join(alive)],
 		"種類の重み %s" % "　".join(weights),
-		"湧く数の倍率 ×%.2f（ステージ1が基準）" % Stage.count_multiplier(stage.number),
+		"湧く数の倍率 ×%.2f（ウェーブ1が基準）" % Stage.count_multiplier(stage.number),
 	]
 
 
@@ -494,7 +494,7 @@ func _draw_big_bar(top_left: Vector2, ratio: float, color: Color, text: String, 
 	draw_string(font, text_pos, text, align, BAR_SIZE.x - 16, 17, COLOR_TEXT)
 
 
-## 右上にデバッグ表示を出す。グラフは横軸がステージの時間、縦軸が敵の数で、
+## 右上にデバッグ表示を出す。グラフは横軸がウェーブの時間、縦軸が敵の数で、
 ## 予定の湧く数の累計（灰）・実際に湧いた数の累計（黄）・画面上の敵の数（赤）を描く。
 func _draw_debug() -> void:
 	var font := ThemeDB.fallback_font

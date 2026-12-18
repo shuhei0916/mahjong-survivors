@@ -1,8 +1,8 @@
 class_name RouteBar
 extends Control
-## 画面上部に、ラン（StageRoute）のステージのアイコンを並べて描く。guildrun のルート表示に倣う。
-## 戦闘は交差した剣、最後のステージは王冠で表し、今のステージは色を変えて上に ▼ を付ける。
-## time_left が0以上なら、パネルの下に残り時間を大きな数字で出す（ステージ画面用）。
+## 画面上部に、ラン（StageRoute）のウェーブのアイコンを並べて描く。guildrun のルート表示に倣う。
+## 戦闘は交差した剣、最後のウェーブは王冠で表し、今のウェーブは色を変えて上に ▼ を付ける。
+## time_left が0以上なら、パネルの下に残り時間を大きな数字で出す（ウェーブ画面用）。
 
 const PANEL_HEIGHT := 44.0
 const ICON_SPACING := 46.0
@@ -17,7 +17,7 @@ const COLOR_CURRENT := Color("8fd694")
 const COLOR_UPCOMING := Color("a3a7b3")
 const COLOR_TEXT := Color("e8e2cf")
 
-## 今のステージの番号
+## 今のウェーブの番号
 var current := 1:
 	set(value):
 		current = value

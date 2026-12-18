@@ -46,16 +46,16 @@ func test_力尽きたときも演出が終わってからfinishedを出す():
 	assert_signal_emit_count(view, "finished", 1)
 
 
-func test_演出の間の見出しはクリアならステージクリア力尽きたなら力尽きた():
+func test_演出の間の見出しはクリアならウェーブクリア力尽きたなら力尽きた():
 	assert_eq(view.ending_text(), "")
 
 	stage.time = stage.duration - 0.05
 	_advance(0.1)
 
-	assert_eq(view.ending_text(), "ステージクリア！")
+	assert_eq(view.ending_text(), "ウェーブクリア！")
 
 
-func test_新しいステージを始めると演出の状態は戻る():
+func test_新しいウェーブを始めると演出の状態は戻る():
 	stage.time = stage.duration - 0.05
 	_advance(StageView.END_DELAY + 0.2)
 
@@ -69,7 +69,7 @@ func test_新しいステージを始めると演出の状態は戻る():
 
 
 func test_finishedを受けてその場でstopしてもエラーにならない():
-	# main は finished を受けるとすぐステージの合間の画面に移り、stop で stage を外す
+	# main は finished を受けるとすぐウェーブの合間の画面に移り、stop で stage を外す
 	view.finished.connect(func(_stage): view.stop())
 	stage.time = stage.duration - 0.05
 
@@ -79,7 +79,7 @@ func test_finishedを受けてその場でstopしてもエラーにならない(
 	assert_null(view.stage)
 
 
-func test_ステージで起きた出来事の効果音を鳴らす():
+func test_ウェーブで起きた出来事の効果音を鳴らす():
 	var sound: SoundPlayer = add_child_autofree(SoundPlayer.new())
 	view.sound = sound
 	stage.spawn_enemy(stage.player_position)

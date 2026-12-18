@@ -20,30 +20,30 @@ func test_配られた牌は並べ替えずに手牌に入り3枚ずつ武器の
 
 func test_拾った牌を取ると手牌の右端に加わり13枚を超えられる():
 	hand.gain(Tile.parse("5z2m"))
-	assert_eq(hand.bench, Tile.parse("2m5z"), "拾った牌は番号順")
+	assert_eq(hand.pool, Tile.parse("2m5z"), "拾った牌は番号順")
 
-	assert_true(hand.take(TileHand.Area.BENCH, 1))
-	assert_true(hand.take(TileHand.Area.BENCH, 0))
+	assert_true(hand.take(1))
+	assert_true(hand.take(0))
 
 	assert_eq(hand.tiles, Tile.parse(DEALT + "5z2m"))
 	assert_eq(hand.count(), 15)
-	assert_eq(hand.bench, [])
+	assert_eq(hand.pool, [])
 
 
 func test_捨てた跡には右端の牌が入りほかの牌は動かない():
 	hand.gain(Tile.parse("5z2m"))
-	hand.take(TileHand.Area.BENCH, 0)
-	hand.take(TileHand.Area.BENCH, 0)
+	hand.take(0)
+	hand.take(0)
 
 	assert_true(hand.discard(1))
 
 	assert_eq(hand.tiles, Tile.parse("9m5z5p3m1z7s2m4p1m6p2z8s3z2m"))
-	assert_eq(hand.discards, Tile.parse("1z"))
+	assert_eq(hand.pool, Tile.parse("1z"))
 
 
 func test_右端の牌を捨てるとそのまま減る():
 	hand.gain(Tile.parse("5z"))
-	hand.take(TileHand.Area.BENCH, 0)
+	hand.take(0)
 
 	hand.discard(13)
 
@@ -57,26 +57,28 @@ func test_13枚から捨てると空きができ次に取った牌がそこに�
 	assert_eq(hand.count(), 12)
 	assert_false(hand.discard(1), "空いた所は捨てられない")
 
-	hand.take(TileHand.Area.BENCH, 0)
+	hand.take(0)
 
 	assert_eq(hand.slot_tiles(0), Tile.parse("9m2m5p"))
 
 
-func test_捨て牌は手牌に戻せる():
+func test_捨てた牌は場の牌の末尾に並び手牌に戻せる():
+	hand.gain(Tile.parse("5z"))
 	hand.discard(1)
+	assert_eq(hand.pool, Tile.parse("5z1z"))
 
-	assert_true(hand.take(TileHand.Area.DISCARDS, 0))
+	assert_true(hand.take(1))
 
 	assert_eq(hand.tiles, Tile.parse(DEALT))
-	assert_eq(hand.discards, [])
+	assert_eq(hand.pool, Tile.parse("5z"))
 
 
 func test_手牌は画面に収まる枚数までしか取れない():
 	hand.gain(Tile.parse("123456789m1234p"))
 	while hand.count() < TileHand.MAX_SIZE:
-		assert_true(hand.take(TileHand.Area.BENCH, 0))
+		assert_true(hand.take(0))
 
-	assert_false(hand.take(TileHand.Area.BENCH, 0))
+	assert_false(hand.take(0))
 	assert_eq(hand.count(), TileHand.MAX_SIZE)
 
 
@@ -87,9 +89,9 @@ func test_重ねた牌と入れ替える():
 	assert_eq(hand.tiles[0], Tile.parse("3z")[0])
 	assert_eq(hand.tiles[12], Tile.parse("9m")[0])
 
-	assert_true(hand.swap(TileHand.Area.BENCH, 0, 0))
+	assert_true(hand.swap(TileHand.Area.POOL, 0, 0))
 	assert_eq(hand.tiles[0], Tile.parse("2m")[0])
-	assert_eq(hand.bench, Tile.parse("3z"))
+	assert_eq(hand.pool, Tile.parse("3z"))
 
 	assert_false(hand.swap(TileHand.Area.HAND, 0, 0))
 
@@ -98,10 +100,10 @@ func test_空いた所に重ねるとそこへ移る():
 	hand.gain(Tile.parse("2m"))
 	hand.discard(1)
 
-	hand.swap(TileHand.Area.BENCH, 0, 1)
+	hand.swap(TileHand.Area.POOL, 0, 1)
 
 	assert_eq(hand.tiles[1], Tile.parse("2m")[0])
-	assert_eq(hand.bench, [])
+	assert_eq(hand.pool, Tile.parse("1z"), "捨てた牌だけが残る")
 
 
 func test_次へ進めるのは13枚のときか14枚で完成しているときだけ():
@@ -121,15 +123,14 @@ func test_次へ進めるのは13枚のときか14枚で完成しているとき
 	assert_false(hand.is_ready(), "15枚")
 
 
-func test_次へ進むと拾った牌の残りと捨て牌がなくなり手牌は残る():
+func test_次へ進むと場の牌がなくなり手牌は残る():
 	hand.gain(Tile.parse("5z6z"))
-	hand.take(TileHand.Area.BENCH, 0)
-	hand.discard(13)
+	hand.discard(0)
+	hand.take(2)
 
-	hand.clear_leftovers()
+	hand.clear_pool()
 
-	assert_eq(hand.bench, [])
-	assert_eq(hand.discards, [])
+	assert_eq(hand.pool, [])
 	assert_eq(hand.tiles, Tile.parse(DEALT))
 
 

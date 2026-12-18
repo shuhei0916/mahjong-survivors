@@ -1,6 +1,6 @@
 class_name HandWeapons
 extends RefCounted
-## 手牌の3枚ずつを、ステージで使う武器（Stage.BASE_WEAPON と同じ形）に変える。
+## 手牌の3枚ずつを、ウェーブで使う武器（Stage.BASE_WEAPON と同じ形）に変える。
 ## ばらばらの3枚でも武器になるがとても弱く、3枚組になるとはっきり強くなる。
 ## 手牌が完成していれば、全部の武器の威力に役の倍率も掛ける。
 

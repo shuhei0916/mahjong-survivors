@@ -4,7 +4,7 @@ extends GutTest
 const NO_CRIT := {"type": "more", "stat": "crit_chance", "value": -100}
 
 
-# 敵が自動では湧かないステージ。テストで置いた敵だけを相手にする
+# 敵が自動では湧かないウェーブ。テストで置いた敵だけを相手にする
 func _stage(effects := []) -> Stage:
 	var stage := Stage.new(effects, 1)
 	stage.spawning = false
@@ -222,7 +222,7 @@ func test_回避率は60パーセントを超えない():
 
 func test_HPは毎分のHP回復の分だけ回復し最大HPを超えない():
 	var stage := _stage([{"type": "flat", "stat": "hp_regen", "value": 60}])
-	# 最大HPまで回復しきるまで、ステージが終わらないようにする
+	# 最大HPまで回復しきるまで、ウェーブが終わらないようにする
 	stage.duration = 1000.0
 	stage.player_hp = 50.0
 
@@ -293,8 +293,8 @@ func test_同じシード同じ操作なら同じ結果になる():
 	assert_eq([a.player_hp, a.exp, a.kills, a.enemies.size()], [b.player_hp, b.exp, b.kills, b.enemies.size()])
 
 
-# 敵が強くなると、こちらが強くなっても火力が伸びた実感がないので、ステージの難しさは敵の数で上げる
-func test_ステージが進んでも敵の強さと倒したときのEXPは変わらない():
+# 敵が強くなると、こちらが強くなっても火力が伸びた実感がないので、ウェーブの難しさは敵の数で上げる
+func test_ウェーブが進んでも敵の強さと倒したときのEXPは変わらない():
 	var first := Stage.new([], 1, 1).spawn_enemy(Vector2.ZERO)
 	var last := Stage.new([], 1, StageRoute.LENGTH).spawn_enemy(Vector2.ZERO)
 
@@ -421,10 +421,10 @@ func test_クリティカル率をoverrideで0にするとクリティカル率�
 	assert_almost_eq(target.max_hp - target.hp, 100.0, 0.001)
 
 
-func test_制限時間は1ステージ目が20秒で5秒ずつ伸び9ステージ目から60秒になる():
+func test_制限時間は1ウェーブ目が20秒で5秒ずつ伸び9ウェーブ目から60秒になる():
 	var expected := {1: 20.0, 2: 25.0, 5: 40.0, 8: 55.0, 9: 60.0, 19: 60.0, 30: 60.0}
 	for number in expected:
-		assert_eq(Stage.new([], 1, number).duration, expected[number], "ステージ %d" % number)
+		assert_eq(Stage.new([], 1, number).duration, expected[number], "ウェーブ %d" % number)
 
 
 func test_弾が当たると当たった位置とダメージとクリティカルかどうかを記録し取り出すと空になる():
@@ -566,7 +566,7 @@ func test_山がなくなったら牌は落ちない():
 	assert_eq(stage.drops.size(), 0)
 
 
-func test_どのステージでも湧く敵をすべて倒したときの牌の数はほぼ同じ():
+func test_どのウェーブでも湧く敵をすべて倒したときの牌の数はほぼ同じ():
 	for number in range(1, StageRoute.LENGTH + 1):
 		var stage := Stage.new([], 1, number)
 		assert_almost_eq(stage.drop_chance * stage.expected_spawns(stage.duration), Stage.DROPS_PER_STAGE, 0.01)

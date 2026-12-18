@@ -1,6 +1,6 @@
 class_name StageDrop
 extends RefCounted
-## ステージの地面に落ちている牌。
+## ウェーブの地面に落ちている牌。
 
 var position: Vector2
 ## 牌の番号（Tile）

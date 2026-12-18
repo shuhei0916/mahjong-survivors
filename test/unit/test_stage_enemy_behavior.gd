@@ -226,7 +226,7 @@ func test_序盤は追いかけてくる敵だけで中盤から突進と射撃�
 	assert_true(Stage.kind_weights(Stage.SHOOTER_FROM).has("shooter"))
 
 
-func test_後のステージほど追いかけてくる敵以外の割合が増える():
+func test_後のウェーブほど追いかけてくる敵以外の割合が増える():
 	var mid := Stage.kind_weights(Stage.SHOOTER_FROM)
 	var last := Stage.kind_weights(StageRoute.LENGTH)
 
@@ -258,7 +258,7 @@ func test_種類ごとに強さが違う():
 
 # --- 湧き方 ---
 
-func test_毎秒の湧く数はステージの終わりに向けて指数関数的に増える():
+func test_毎秒の湧く数はウェーブの終わりに向けて指数関数的に増える():
 	var stage := Stage.new([], 1)
 	var start := stage.spawn_rate(0.0)
 	var middle := stage.spawn_rate(stage.duration / 2.0)
@@ -268,7 +268,7 @@ func test_毎秒の湧く数はステージの終わりに向けて指数関数�
 	assert_almost_eq(middle / start, end / middle, 0.001, "同じ時間で同じ倍率だけ増える")
 
 
-func test_後のステージほど同じ時刻に湧く数が多い():
+func test_後のウェーブほど同じ時刻に湧く数が多い():
 	var first := Stage.new([], 1, 1)
 	var third := Stage.new([], 1, 3)
 	var last := Stage.new([], 1, StageRoute.LENGTH)

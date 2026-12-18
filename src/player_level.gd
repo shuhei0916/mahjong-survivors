@@ -8,7 +8,7 @@ var exp := 0
 
 
 ## 次のレベルまでに必要なEXP。レベル1で5、以降1ずつ増える。
-## 敵のEXPはステージで増えない（後半は数が増える）ので、増え方は緩やかにしてある
+## 敵のEXPはウェーブで増えない（後半は数が増える）ので、増え方は緩やかにしてある
 func exp_to_next() -> int:
 	return 4 + level
 
@@ -25,7 +25,7 @@ func add_exp(amount: int) -> int:
 
 
 ## EXP を amount だけ足したときのレベルと、次のレベルまでの割合（0〜1）を返す。自分は変えない。
-## ステージ中に、まだ確定していないEXPを含めてバーを出すのに使う。
+## ウェーブ中に、まだ確定していないEXPを含めてバーを出すのに使う。
 func preview(amount: int) -> Dictionary:
 	var copy := PlayerLevel.new()
 	copy.level = level

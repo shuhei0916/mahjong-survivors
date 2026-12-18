@@ -1,6 +1,6 @@
 class_name Stage
 extends RefCounted
-## 移動操作型の対CPU戦1ステージ分のロジック。描画からは切り離し、step で時間を進める。
+## 移動操作型の対CPU戦1ウェーブ分のロジック。描画からは切り離し、step で時間を進める。
 ## ダメージ = 攻撃力 × (クリティカルならクリティカルダメージ%) × 100 / (100 + 相手の防御力)
 
 enum State { PLAYING, CLEARED, FAILED }
@@ -34,9 +34,9 @@ const POISON_DAMAGE_RATIO := 0.3
 const STATUS_DURATION := {"blind": 3.0, "poison": 4.0}
 ## 敵が一度接触ダメージを与えてから、次に与えられるようになるまでの秒数
 const CONTACT_COOLDOWN := 1.0
-## 毎秒湧く敵の数。ステージの始めから終わりにかけて指数関数的に増える（同じ時間ごとに同じ倍率）
+## 毎秒湧く敵の数。ウェーブの始めから終わりにかけて指数関数的に増える（同じ時間ごとに同じ倍率）
 ## 値はひな型（all-about-skill-tree）のもの。ビルド要素が決まったら調整し直す
-## 湧く数は1ステージ目が約11体、10ステージ目（60秒・倍率3.7）が約120体
+## 湧く数は1ウェーブ目が約11体、10ウェーブ目（60秒・倍率3.7）が約120体
 const SPAWN_RATE_START := 0.12
 const SPAWN_RATE_END := 1.5
 ## 敵どうしが重なったとき、重なりのうち1秒あたりに押し戻す割合（多少の重なりは残る）
@@ -54,24 +54,24 @@ const SHOOT_INTERVAL := 2.2
 const ENEMY_PROJECTILE_SPEED := 260.0
 const ENEMY_PROJECTILE_RADIUS := 6.0
 const ENEMY_PROJECTILE_RANGE := 700.0
-## 突進する敵と弾を撃つ敵が出はじめるステージ
+## 突進する敵と弾を撃つ敵が出はじめるウェーブ
 const CHARGER_FROM := 4
 const SHOOTER_FROM := 6
 ## 湧いた数と画面上の敵の数を記録する間隔（秒）。デバッグ表示のグラフに使う
 const HISTORY_INTERVAL := 0.25
-## ステージが1つ進むごとに、湧く数がこの割合だけ増える（1ステージ目が基準）。
-## 敵の強さはステージで変えない。敵が強くなると、こちらが強くなっても火力が伸びた実感がないため、難しさは数で上げる
+## ウェーブが1つ進むごとに、湧く数がこの割合だけ増える（1ウェーブ目が基準）。
+## 敵の強さはウェーブで変えない。敵が強くなると、こちらが強くなっても火力が伸びた実感がないため、難しさは数で上げる
 const COUNT_GROWTH := 0.3
-## 制限時間（秒）。Brotato のウェーブ時間に倣い、1ステージ目から1つ進むごとに伸びて上限で止まる
+## 制限時間（秒）。Brotato に倣い、1ウェーブ目から1つ進むごとに伸びて上限で止まる
 const DURATION_START := 20.0
 const DURATION_GROWTH := 5.0
 const DURATION_MAX := 60.0
-## 湧く敵をすべて倒したときに落ちる牌の数の目安。どのステージでも同じくらい落ちるよう、落ちる確率はここから決める
+## 湧く敵をすべて倒したときに落ちる牌の数の目安。どのウェーブでも同じくらい落ちるよう、落ちる確率はここから決める
 const DROPS_PER_STAGE := 8.0
 ## 落ちた牌を拾える、プレイヤーの縁からの距離
 const PICKUP_RADIUS := 24.0
 
-## 何ステージ目か。1から始まる
+## 何ウェーブ目か。1から始まる
 var number: int
 var state := State.PLAYING
 var duration: float
@@ -85,11 +85,11 @@ var enemies: Array[StageEnemy] = []
 var projectiles: Array[StageProjectile] = []
 ## 敵が撃った弾
 var enemy_projectiles: Array[StageProjectile] = []
-## このステージで湧いた敵の数
+## このウェーブで湧いた敵の数
 var spawned := 0
 ## 一定間隔で記録した {time, alive（画面上の敵の数）, spawned（それまでに湧いた数）}
 var history: Array[Dictionary] = []
-## このステージで得たEXPと倒した敵の数
+## このウェーブで得たEXPと倒した敵の数
 var exp := 0
 var kills := 0
 ## 基本の攻撃と、持っている武器。それぞれが別々に敵を狙って撃つ
@@ -98,7 +98,7 @@ var weapons: Array[Dictionary] = []
 var drop_chance: float
 ## 地面に落ちている牌
 var drops: Array[StageDrop] = []
-## このステージで拾った牌
+## このウェーブで拾った牌
 var loot: Array[int] = []
 ## クリアしたときに画面から消した敵（消える演出用）。倒したことにはしない
 var despawned: Array[StageEnemy] = []
@@ -149,7 +149,7 @@ func spawn_enemy(position: Vector2, kind := "chaser") -> StageEnemy:
 	return enemy
 
 
-## ステージの番号ごとの、湧く敵の種類の重み。序盤は追いかけてくる敵だけで、中盤から突進と射撃の敵が加わり、だんだん増える
+## ウェーブの番号ごとの、湧く敵の種類の重み。序盤は追いかけてくる敵だけで、中盤から突進と射撃の敵が加わり、だんだん増える
 static func kind_weights(p_number: int) -> Dictionary:
 	var weights := {"chaser": 1.0}
 	if p_number >= CHARGER_FROM:
@@ -159,7 +159,7 @@ static func kind_weights(p_number: int) -> Dictionary:
 	return weights
 
 
-## ステージの番号ごとの、湧く数の倍率。1ステージ目が1
+## ウェーブの番号ごとの、湧く数の倍率。1ウェーブ目が1
 static func count_multiplier(p_number: int) -> float:
 	return 1.0 + COUNT_GROWTH * (p_number - 1)
 
