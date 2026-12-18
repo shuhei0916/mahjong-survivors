@@ -40,6 +40,8 @@ const COLOR_EXP := Color("4cc552")
 const COLOR_BAR_BACK := Color("2a2b30")
 const COLOR_TEXT := Color.WHITE
 const COLOR_CRIT := Color("ffd23f")
+## 落ちている牌の高さ（アリーナの座標）
+const DROP_HEIGHT := 34.0
 ## 左上の HP・EXP バーの大きさ
 const BAR_SIZE := Vector2(260, 26)
 ## ダメージの数値が浮いている秒数と、その間に上がる高さ
@@ -229,6 +231,9 @@ func _draw() -> void:
 
 	var player := to_screen(stage.player_position)
 	_draw_range(player, stage.attack_range() * view_scale, arena)
+	for drop in stage.drops:
+		var drop_size := Vector2(TileFace.ASPECT, 1.0) * DROP_HEIGHT * view_scale
+		TileFace.draw(self, Rect2(to_screen(drop.position) - drop_size / 2.0, drop_size), drop.tile)
 	for enemy in stage.enemies:
 		_draw_enemy(enemy, view_scale)
 	_draw_despawned(view_scale)
@@ -391,7 +396,7 @@ func _draw_hud() -> void:
 		"LV.%d" % preview["level"], HORIZONTAL_ALIGNMENT_RIGHT)
 	var font := ThemeDB.fallback_font
 	var text_pos := top_left + Vector2(2, BAR_SIZE.y * 2 + 40)
-	var text := "撃破 %d" % stage.kills
+	var text := "撃破 %d　牌 %d" % [stage.kills, stage.loot.size()]
 	draw_string_outline(font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 5, COLOR_OUTLINE)
 	draw_string(font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, COLOR_TEXT)
 

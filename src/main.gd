@@ -1,9 +1,10 @@
 extends Control
 ## ゲームの進行と画面の切り替え。ステージ（戦闘）から始まり、合間の画面をはさんで次のステージへ進む。
-## 合間の画面には結果の見出しとステータス、次のステージへ進むボタンを置く。麻雀の要素はここから足していく。
+## 合間の画面では、拾った牌を手牌に入れて3枚組を作り、強くなってから次のステージへ進む。
 
-## プレイヤーにかかっている効果（Stats.calculate に渡す形）。ランをやり直すと空に戻る
-var _effects: Array[Dictionary] = []
+## 持っている牌と、敵が落とす牌の山。どちらもランをやり直すと新しくなる
+var _tiles := TileHand.new()
+var _wall := TileWall.new(randi())
 var _level := PlayerLevel.new()
 ## 次に挑むステージ
 var _stage_number := 1
@@ -14,6 +15,7 @@ var _route_bar: RouteBar
 var _title_label: Label
 var _message_label: Label
 var _level_label: Label
+var _hand_view: HandView
 var _stat_panel: StatPanel
 var _start_button: Button
 var _pause_menu: Control
@@ -60,30 +62,50 @@ func _make_intermission() -> Control:
 	_route_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	background.add_child(_route_bar)
 
-	var center := CenterContainer.new()
-	center.name = "Center"
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	background.add_child(center)
-	var column := VBoxContainer.new()
-	column.name = "Column"
-	column.custom_minimum_size.x = 360
-	column.add_theme_constant_override("separation", 10)
-	center.add_child(column)
+	var margin := MarginContainer.new()
+	margin.name = "Margin"
+	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for side in ["left", "right", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 20)
+	margin.add_theme_constant_override("margin_top", 60)
+	background.add_child(margin)
+	var layout := HBoxContainer.new()
+	layout.name = "Layout"
+	layout.add_theme_constant_override("separation", 24)
+	margin.add_child(layout)
 
+	var left := VBoxContainer.new()
+	left.name = "Left"
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 10)
+	layout.add_child(left)
 	_title_label = _make_label("Title", 32)
-	column.add_child(_title_label)
+	left.add_child(_title_label)
 	_message_label = _make_label("Message", 16)
-	column.add_child(_message_label)
+	left.add_child(_message_label)
+	_hand_view = HandView.new()
+	_hand_view.name = "HandView"
+	_hand_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_hand_view.changed.connect(_on_hand_changed)
+	_hand_view.denied.connect(func(): _sound.play("deny"))
+	left.add_child(_hand_view)
+
+	var right := VBoxContainer.new()
+	right.name = "Right"
+	right.custom_minimum_size.x = 270
+	right.add_theme_constant_override("separation", 10)
+	layout.add_child(right)
 	_level_label = _make_label("Level", 16)
-	column.add_child(_level_label)
+	right.add_child(_level_label)
 	_stat_panel = StatPanel.new()
 	_stat_panel.name = "Stats"
-	column.add_child(_stat_panel)
+	_stat_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.add_child(_stat_panel)
 	_start_button = _make_button("", _start_stage)
 	_start_button.name = "StartButton"
 	_start_button.custom_minimum_size.y = 56
 	_start_button.add_theme_font_size_override("font_size", 24)
-	column.add_child(_start_button)
+	right.add_child(_start_button)
 	return background
 
 
@@ -141,7 +163,7 @@ func _toggle_pause() -> void:
 func _start_stage() -> void:
 	_intermission.hide()
 	_stage_view.show()
-	_stage_view.start(Stage.new(_effects, randi(), _stage_number), _level)
+	_stage_view.start(Stage.new(HandEffects.calculate(_tiles.hand), randi(), _stage_number, _wall), _level)
 
 
 func _show_intermission() -> void:
@@ -149,9 +171,19 @@ func _show_intermission() -> void:
 	_stage_view.hide()
 	_route_bar.current = _stage_number
 	_level_label.text = "レベル %d　（EXP %d / %d）" % [_level.level, _level.exp, _level.exp_to_next()]
-	_stat_panel.show_stats(Stats.calculate(_effects))
+	_hand_view.show_tiles(_tiles)
+	_refresh_stats()
 	_start_button.text = "GO（ステージ %d / %d）" % [_stage_number, StageRoute.LENGTH]
 	_intermission.show()
+
+
+func _refresh_stats() -> void:
+	_stat_panel.show_stats(Stats.calculate(HandEffects.calculate(_tiles.hand)))
+
+
+func _on_hand_changed() -> void:
+	_sound.play("equip")
+	_refresh_stats()
 
 
 ## 決着の演出は StageView が済ませてから finished を出す。
@@ -166,13 +198,15 @@ func _on_stage_finished(stage: Stage) -> void:
 		_message_label.text = "全%dステージをクリア。ステージ1からやり直します" % StageRoute.LENGTH
 	else:
 		var gained := _level.add_exp(stage.exp)
+		_tiles.gain(stage.loot)
 		_stage_number = stage.number + 1
 		_title_label.text = "ステージ %d クリア！" % stage.number
-		_message_label.text = "%d体撃破　EXP +%d　レベル +%d" % [stage.kills, stage.exp, gained]
+		_message_label.text = "%d体撃破　EXP +%d　レベル +%d　牌 +%d" % [stage.kills, stage.exp, gained, stage.loot.size()]
 	_show_intermission()
 
 
 func _reset_run() -> void:
-	_effects = []
+	_tiles = TileHand.new()
+	_wall = TileWall.new(randi())
 	_level = PlayerLevel.new()
 	_stage_number = 1

@@ -73,3 +73,47 @@ func test_Escで一時停止ともう一度Escで再開():
 	_press_escape()
 	assert_false(get_tree().paused)
 	assert_false(main._pause_menu.visible)
+
+
+func _clear_with_loot(loot: String) -> void:
+	var stage := Stage.new([], 1, 1)
+	stage.state = Stage.State.CLEARED
+	stage.loot = Tile.parse(loot)
+	main._stage_view.finished.emit(stage)
+
+
+func test_クリアすると拾った牌が控えに入り合間の画面に並ぶ():
+	_clear_with_loot("123m")
+
+	assert_eq(main._tiles.bench, Tile.parse("123m"))
+	assert_eq(main._hand_view.bench_buttons().size(), 3)
+
+
+func test_手牌に3枚組を作ると次のステージで強くなる():
+	_clear_with_loot("123m")
+	for i in 3:
+		main._hand_view.bench_buttons()[0].pressed.emit()
+	assert_eq(main._stat_panel.row_controls("attack")[2].text, "13")
+
+	main._start_button.pressed.emit()
+
+	assert_eq(Stats.calculate(main._stage_view.stage._effects)["attack"], 13.0)
+
+
+func test_山はランを通して同じものを使う():
+	var wall: TileWall = main._stage_view.stage._wall
+	_clear_with_loot("")
+	main._start_button.pressed.emit()
+
+	assert_same(main._stage_view.stage._wall, wall)
+
+
+func test_力尽きると牌を失い山も新しくなる():
+	var wall: TileWall = main._stage_view.stage._wall
+	_clear_with_loot("123m")
+	_finish(Stage.State.FAILED, 2)
+
+	assert_eq(main._tiles.bench, [])
+	assert_eq(main._hand_view.bench_buttons().size(), 0)
+	main._start_button.pressed.emit()
+	assert_not_same(main._stage_view.stage._wall, wall)
