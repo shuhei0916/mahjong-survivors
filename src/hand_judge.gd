@@ -10,18 +10,8 @@ const SEVEN_PAIRS := 7
 static func is_complete(tiles: Array[int]) -> bool:
 	if tiles.size() != HAND_SIZE:
 		return false
-	var counts := _count(tiles)
+	var counts := Tile.counts(tiles)
 	return _is_seven_pairs(counts) or _is_melds_and_pair(counts)
-
-
-## 牌の番号ごとの枚数。
-static func _count(tiles: Array[int]) -> Array[int]:
-	var counts: Array[int] = []
-	counts.resize(Tile.KINDS)
-	counts.fill(0)
-	for tile in tiles:
-		counts[tile] += 1
-	return counts
 
 
 static func _is_seven_pairs(counts: Array[int]) -> bool:

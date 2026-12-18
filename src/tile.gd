@@ -25,6 +25,21 @@ static func parse(text: String) -> Array[int]:
 	return tiles
 
 
+## 牌の種類を表す文字（m / p / s / z）。
+static func suit(tile: int) -> String:
+	return "mpsz"[mini(tile / SUIT_SIZE, 3)]
+
+
 ## tile から始まる連番（tile, tile+1, tile+2）が作れるか。字牌と、種類をまたぐ並びは連番にならない。
 static func can_start_run(tile: int) -> bool:
 	return tile < HONOR_START and tile % SUIT_SIZE <= SUIT_SIZE - 3
+
+
+## 牌の番号ごとの枚数。
+static func counts(tiles: Array[int]) -> Array[int]:
+	var result: Array[int] = []
+	result.resize(KINDS)
+	result.fill(0)
+	for tile in tiles:
+		result[tile] += 1
+	return result
