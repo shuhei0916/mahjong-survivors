@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- スキルツリーのアイコン。ゲーム内の見た目（黄色のルート・灰色の枝・白縁のノータブル・紫のキーストーン）に合わせる -->
+  <rect x="2" y="2" width="124" height="124" rx="18" fill="#1d1e24" stroke="#30323b" stroke-width="4"/>
+  <g stroke="#6b6f7c" stroke-width="5" stroke-linecap="round" fill="none">
+    <path d="M64 64 L64 38 L46 20"/>
+    <path d="M64 38 L84 22"/>
+    <path d="M64 64 L90 70 L106 52"/>
+    <path d="M90 70 L102 94"/>
+    <path d="M64 64 L42 84 L26 104"/>
+    <path d="M42 84 L48 108"/>
+    <path d="M64 64 L36 56 L20 40"/>
+  </g>
+  <g fill="#8a8e9b">
+    <circle cx="64" cy="38" r="6"/>
+    <circle cx="90" cy="70" r="6"/>
+    <circle cx="42" cy="84" r="6"/>
+    <circle cx="36" cy="56" r="6"/>
+    <circle cx="84" cy="22" r="6"/>
+    <circle cx="48" cy="108" r="6"/>
+    <circle cx="20" cy="40" r="6"/>
+  </g>
+  <g fill="#5a5e6b" stroke="#e6e8ee" stroke-width="3.5">
+    <circle cx="46" cy="20" r="9"/>
+    <circle cx="102" cy="94" r="9"/>
+  </g>
+  <g fill="#3b3550" stroke="#a78bfa" stroke-width="4">
+    <circle cx="106" cy="52" r="12"/>
+    <circle cx="26" cy="104" r="12"/>
+  </g>
+  <g fill="none" stroke="#a78bfa" stroke-width="2.5">
+    <circle cx="106" cy="52" r="6"/>
+    <circle cx="26" cy="104" r="6"/>
+  </g>
+  <circle cx="64" cy="64" r="13" fill="#f5c04a" stroke="#fff1c4" stroke-width="3"/>
+</svg>
