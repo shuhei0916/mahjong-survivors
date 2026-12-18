@@ -1,7 +1,7 @@
 class_name HandView
 extends VBoxContainer
 ## 戦闘の合間の画面。上に控え（拾った牌）、下の中央に手牌を並べ、牌をドラッグ＆ドロップで入れ替える。
-## 手牌は3枚ずつの武器の枠4つとペアの枠に分け、枠の下に武器の威力と、組になったボーナスか待っている牌を出す。
+## 手牌は3枚ずつの武器の枠4つとペアの枠に分け、枠の下に武器の威力と、組になっていればその名前を出す。
 
 ## 牌を動かした
 signal changed
@@ -11,9 +11,10 @@ signal denied
 const COLOR_BONUS := Color("7ee07e")
 const COLOR_COMPLETE := Color("f2c14e")
 const COLOR_NORMAL := Color("e8e8e8")
-const COLOR_HINT := Color("8a8fa0")
 const COLOR_PANEL := Color("14151a")
 const PANEL_PADDING := 8
+## 組の種類（MeldFinder.kind_of）ごとの、枠の下に出す名前
+const KIND_LABELS := {"": "", "run": "連番！", "triplet": "3枚揃い！"}
 ## 手牌の左右に空ける幅。右側には次へ進むボタンを置く
 const SIDE_WIDTH := 170.0
 
@@ -23,7 +24,7 @@ var _attack := 0.0
 var _bench_title := Label.new()
 var _bench := HFlowContainer.new()
 var _summary := Label.new()
-## 枠ごとの、牌を並べる入れ物と、その下に出す威力・ボーナス
+## 枠ごとの、牌を並べる入れ物と、その下に出す威力・組の名前
 var _rows: Array[HBoxContainer] = []
 var _statuses: Array[Label] = []
 var _bonuses: Array[Label] = []
@@ -35,8 +36,8 @@ func _init() -> void:
 	add_theme_constant_override("separation", 8)
 	add_child(_bench_title)
 	add_child(_make_bench())
-	_add_hints()
 	_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_summary.add_theme_color_override("font_color", COLOR_COMPLETE)
 	add_child(_summary)
 
 	var bottom := HBoxContainer.new()
@@ -107,26 +108,6 @@ func _make_panel() -> PanelContainer:
 	style.set_content_margin_all(PANEL_PADDING)
 	panel.add_theme_stylebox_override("panel", style)
 	return panel
-
-
-func _add_hints() -> void:
-	var types := PackedStringArray()
-	for suit in HandWeapons.TYPES:
-		var suit_name: String = Tile.SUIT_LABELS.get(suit, "字牌")
-		types.append("%s=%s（%s）" % [suit_name, HandWeapons.TYPES[suit]["name"], HandWeapons.TYPES[suit]["trait"]])
-	var yaku := PackedStringArray()
-	for yaku_name in Yaku.YAKU:
-		yaku.append("%s %d翻: %s" % [yaku_name, Yaku.YAKU[yaku_name]["han"], Yaku.YAKU[yaku_name]["condition"]])
-	for text in [
-		"牌をドラッグして重ねると入れ替わる。3枚が同じ種類の連番なら威力×%s、同じ牌なら×%s" \
-			% [_number(HandWeapons.BONUSES["run"]), _number(HandWeapons.BONUSES["triplet"])],
-		"武器　" + "　".join(types),
-		"役　" + "　".join(yaku),
-	]:
-		var hint := _make_centered_label(text)
-		hint.add_theme_font_size_override("font_size", 14)
-		hint.add_theme_color_override("font_color", COLOR_HINT)
-		add_child(hint)
 
 
 ## 手牌の右側に、次へ進むボタンなどを置く。
@@ -218,37 +199,21 @@ func _start_drag(_at: Vector2, view: TileView, place: int) -> Variant:
 
 
 func _refresh_slot(slot: int) -> void:
-	var tiles := _hand.slot_tiles(slot)
-	var bonus := ""
-	var waits: Array[int] = []
+	_bonuses[slot].add_theme_color_override("font_color", COLOR_BONUS)
 	if slot == TileHand.PAIR:
-		if _hand.has_pair():
-			bonus = "ペア！"
-		elif tiles.size() == 1:
-			waits = tiles
-	else:
-		var kind := MeldFinder.kind_of(tiles)
-		if kind != "":
-			bonus = "%s！ 威力×%s" % ["連番" if kind == "run" else "3枚揃い", _number(HandWeapons.BONUSES[kind])]
-		waits = MeldFinder.waits(tiles)
-		_statuses[slot].text = HandWeapons.describe(HandWeapons.of_slot(_hand, slot), _attack)
-		_statuses[slot].add_theme_color_override("font_color", COLOR_NORMAL if bonus == "" else COLOR_BONUS)
-	_bonuses[slot].add_theme_color_override("font_color", COLOR_COMPLETE if bonus == "" else COLOR_BONUS)
-	if not waits.is_empty():
-		bonus = "待ち " + "・".join(PackedStringArray(waits.map(Tile.label)))
-	_bonuses[slot].text = bonus
+		_bonuses[slot].text = "ペア！" if _hand.has_pair() else ""
+		return
+	var kind := MeldFinder.kind_of(_hand.slot_tiles(slot))
+	_bonuses[slot].text = KIND_LABELS[kind]
+	_statuses[slot].text = HandWeapons.describe(HandWeapons.of_slot(_hand, slot), _attack)
+	_statuses[slot].add_theme_color_override("font_color", COLOR_NORMAL if kind == "" else COLOR_BONUS)
 
 
+## 完成したときだけ、役と倍率を出す。
 func _refresh_summary() -> void:
 	var yaku := Yaku.list(_hand)
-	_summary.add_theme_color_override("font_color", COLOR_HINT if yaku.is_empty() else COLOR_COMPLETE)
 	if yaku.is_empty():
-		_summary.text = "武器4つが組になり、ペアも揃って完成すると、役に応じて全部の武器が強くなる"
+		_summary.text = ""
 		return
 	var names := PackedStringArray(yaku.map(func(y: Dictionary): return "%s %d翻" % [y["name"], y["han"]]))
 	_summary.text = "完成！　%s　→　全部の武器の威力 ×%.1f" % ["・".join(names), Yaku.multiplier(_hand)]
-
-
-## 2.0 は「2」、3.5 は「3.5」と表す。
-func _number(value: float) -> String:
-	return str(roundi(value)) if value == roundf(value) else str(value)

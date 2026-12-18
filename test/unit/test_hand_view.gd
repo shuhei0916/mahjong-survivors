@@ -58,21 +58,26 @@ func test_元の場所や控えの中に落としたときは何も起きない(
 	assert_signal_not_emitted(view, "changed")
 
 
-func test_枠の下に武器の威力と組のボーナスか待ちを出す():
+func test_枠の下に武器の威力を出し組になっていればその名前も出す():
 	_show("123m777s159m45m9p1z")
 
-	assert_eq(view.status_text(0), "剛弾 威力12")
-	assert_eq(view.bonus_text(0), "連番！ 威力×2")
-	assert_eq(view.bonus_text(1), "3枚揃い！ 威力×3.5")
-	assert_eq(view.status_text(2), "剛弾 威力6")
+	assert_eq(view.status_text(0), HandWeapons.describe(HandWeapons.of_slot(hand, 0), 10.0))
+	assert_eq(view.bonus_text(0), "連番！")
+	assert_eq(view.bonus_text(1), "3枚揃い！")
+	assert_eq(view.status_text(2), HandWeapons.describe(HandWeapons.of_slot(hand, 2), 10.0))
+
+
+func test_組になっていない枠には何が足りないかを出さない():
+	_show("123m777s159m45m9p1z")
+
 	assert_eq(view.bonus_text(2), "")
-	assert_eq(view.bonus_text(3), "待ち 3萬・6萬")
-	assert_eq(view.bonus_text(TileHand.PAIR), "待ち 東")
+	assert_eq(view.bonus_text(3), "")
+	assert_eq(view.bonus_text(TileHand.PAIR), "")
 
 
-func test_完成すると役と倍率を出す():
+func test_完成したときだけ役と倍率を出す():
 	_show("123m456m789m111m2m")
-	assert_string_contains(view.summary_text(), "完成すると")
+	assert_eq(view.summary_text(), "")
 
 	_show("123m456m789m111m22m")
 	assert_eq(view.bonus_text(TileHand.PAIR), "ペア！")

@@ -19,11 +19,9 @@ func test_手牌の3枚ずつが4つの武器になる():
 	assert_eq(weapons.map(func(w: Dictionary): return w["suit"]), ["m", "p", "s", "z"])
 
 
-func test_組になると威力にボーナスが掛かる():
-	var loose: float = _weapon("159m")["power"]
-
-	assert_almost_eq(_weapon("123m")["power"], loose * HandWeapons.BONUSES["run"], 0.001)
-	assert_almost_eq(_weapon("111m")["power"], loose * HandWeapons.BONUSES["triplet"], 0.001)
+func test_組になっていない武器は連番よりずっと弱い():
+	for pair in [["159m", "123m"], ["147p", "123p"], ["258s", "123s"]]:
+		assert_lt(_weapon(pair[0])["power"] * 3.0, _weapon(pair[1])["power"], pair[0])
 
 
 func test_種類が混ざった枠はいちばん多い種類の武器になる():
@@ -61,3 +59,7 @@ func test_完成すると全部の武器の威力に役の倍率が掛かる():
 func test_武器の説明に名前と威力を出す():
 	assert_eq(HandWeapons.describe({"suit": "m", "power": 1.2, "count": 1}, 10.0), "剛弾 威力12")
 	assert_eq(HandWeapons.describe({"suit": "p", "power": 0.4, "count": 3}, 10.0), "散弾 威力4×3")
+
+
+func test_弱い武器でも威力は1以上と表示する():
+	assert_eq(HandWeapons.describe({"suit": "s", "power": 0.04, "count": 1}, 10.0), "連射 威力1")

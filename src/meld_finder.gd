@@ -15,18 +15,3 @@ static func kind_of(tiles: Array[int]) -> String:
 	if Tile.can_start_run(first) and sorted == [first, first + 1, first + 2]:
 		return "run"
 	return ""
-
-
-## 組になっていない3枚のうち、どれか1枚を替えれば組になる牌（麻雀の「待ち」）。
-static func waits(tiles: Array[int]) -> Array[int]:
-	var result: Array[int] = []
-	if kind_of(tiles) != "":
-		return result
-	for tile in Tile.KINDS:
-		for i in tiles.size():
-			var replaced := tiles.duplicate()
-			replaced[i] = tile
-			if kind_of(replaced) != "":
-				result.append(tile)
-				break
-	return result
