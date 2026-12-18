@@ -26,10 +26,10 @@ func _press_escape() -> void:
 	main._unhandled_input(event)
 
 
-func test_起動すると13枚配られた手牌の画面から始まりGOでステージ1に進む():
+func test_起動すると控えに13枚配られた画面から始まりGOでステージ1に進む():
 	assert_true(main._intermission.visible)
 	assert_false(main._stage_view.visible)
-	assert_eq(_owned().size(), 13)
+	assert_eq(main._hand.areas[TileHand.BENCH].size(), 13, "枠には自動で入れず、プレイヤーが組み立てる")
 	assert_eq(main._wall.remaining(), 136 - 13)
 
 	main._start_button.pressed.emit()
@@ -114,6 +114,7 @@ func test_枠に作った3枚組が次のステージで武器になる():
 
 	assert_eq(main._stage_view.stage.weapons, [Stage.BASE_WEAPON] + HandWeapons.list(main._hand))
 	assert_eq(main._stage_view.stage.weapons.size(), 2)
+	assert_same(main._stage_view.hand, main._hand, "戦闘中も手牌を表示する")
 
 
 func test_山はランを通して同じものを使う():

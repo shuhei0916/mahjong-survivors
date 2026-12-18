@@ -1,6 +1,6 @@
 class_name TileHand
 extends RefCounted
-## プレイヤーが持っている牌。3枚組を揃えると武器になる枠が4つ、ペアの枠が1つ、残りを置く控えがある。
+## プレイヤーが持っている牌。武器になる枠が4つ（3枚組を揃えると強い）、ペアの枠が1つ、残りを置く控えがある。
 ## どの場所の牌も番号順に並べておく。
 
 ## 場所の番号。0〜3 は武器の枠
@@ -31,25 +31,6 @@ static func capacity(area: int) -> int:
 func gain(tiles: Array[int]) -> void:
 	for tile in tiles:
 		_put(tile, BENCH)
-
-
-## 配られた牌を、揃っている3枚組とペアは枠に、残りは控えに並べる。
-func deal(tiles: Array[int]) -> void:
-	var found := MeldFinder.find(tiles)
-	var melds: Array = found["melds"]
-	var rest: Array[int] = found["rest"]
-	for i in melds.size():
-		if i < MELD_SLOTS:
-			areas[i].assign(MeldFinder.tiles_of(melds[i]))
-		else:
-			gain(MeldFinder.tiles_of(melds[i]))
-	for tile in rest:
-		if rest.count(tile) >= PAIR_SIZE:
-			areas[PAIR].assign([tile, tile])
-			rest.erase(tile)
-			rest.erase(tile)
-			break
-	gain(rest)
 
 
 ## tile を from から to へ動かす。to がいっぱいなら、落とした先の牌 onto と入れ替える。動かせなければ false。

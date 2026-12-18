@@ -1,6 +1,6 @@
 extends Control
 ## ゲームの進行と画面の切り替え。配られた牌を並べる画面から始まり、ステージ（戦闘）と交互に進む。
-## 合間の画面では、拾った牌を枠に並べて武器（3枚組）を作ってから次のステージへ進む。
+## 合間の画面では、拾った牌を枠に並べて武器を組み立ててから次のステージへ進む。
 
 ## 持っている牌と、敵が落とす牌の山。どちらもランをやり直すと新しくなる
 var _hand: TileHand
@@ -166,7 +166,7 @@ func _toggle_pause() -> void:
 func _start_stage() -> void:
 	_intermission.hide()
 	_stage_view.show()
-	_stage_view.start(Stage.new([], randi(), _stage_number, _wall, HandWeapons.list(_hand)), _level)
+	_stage_view.start(Stage.new([], randi(), _stage_number, _wall, HandWeapons.list(_hand)), _level, _hand)
 
 
 func _show_intermission() -> void:
@@ -206,6 +206,6 @@ func _reset_run() -> void:
 	var dealt: Array[int] = []
 	for i in TileHand.DEAL_SIZE:
 		dealt.append(_wall.draw())
-	_hand.deal(dealt)
+	_hand.gain(dealt)
 	_level = PlayerLevel.new()
 	_stage_number = 1

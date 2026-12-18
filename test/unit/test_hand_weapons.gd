@@ -1,5 +1,5 @@
 extends GutTest
-## 枠に揃えた3枚組が武器になる。
+## 枠に入れた牌が武器になり、3枚組になるとボーナスが付く。
 
 
 func _hand(slots: Array, pair := "") -> TileHand:
@@ -14,9 +14,29 @@ func _weapon(text: String) -> Dictionary:
 	return HandWeapons.list(_hand([text]))[0]
 
 
-func test_揃った枠だけが武器になる():
-	assert_eq(HandWeapons.list(_hand(["12m", "124p", "", "19z"], "11z")), [])
-	assert_eq(HandWeapons.list(_hand(["123m", "12p", "555s"])).size(), 2)
+func test_牌の入っている枠が武器になりペアの枠はならない():
+	var weapons := HandWeapons.list(_hand(["", "1m", "124p", "555s"], "11z"))
+
+	assert_eq(weapons.map(func(w: Dictionary): return w["slot"]), [1, 2, 3])
+	assert_eq(weapons.map(func(w: Dictionary): return w["suit"]), ["m", "p", "s"])
+
+
+func test_組でなくても牌が多いほど威力が高い():
+	assert_gt(_weapon("1m")["power"], 0.0)
+	assert_gt(_weapon("15m")["power"], _weapon("1m")["power"])
+	assert_gt(_weapon("159m")["power"], _weapon("15m")["power"])
+
+
+func test_組になると威力にボーナスが掛かる():
+	var loose: float = _weapon("159m")["power"]
+
+	assert_almost_eq(_weapon("123m")["power"], loose * HandWeapons.BONUSES["run"], 0.001)
+	assert_almost_eq(_weapon("111m")["power"], loose * HandWeapons.BONUSES["triplet"], 0.001)
+
+
+func test_種類が混ざった枠はいちばん多い種類の武器になる():
+	assert_eq(_weapon("1m23p")["suit"], "p")
+	assert_eq(_weapon("1m2p3s")["suit"], "m", "同じ枚数なら番号の小さい牌の種類")
 
 
 func test_武器は戦闘で使う項目をすべて持つ():

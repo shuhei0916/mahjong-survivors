@@ -73,14 +73,26 @@ func test_元の場所に落としたときは何も起きない():
 	assert_signal_not_emitted(view, "changed")
 
 
-func test_枠の下に武器か足りない枚数か組になっていないことを出す():
-	_show(["123m", "12p", "124s", ""], "12z", "")
+func test_枠の下に武器の威力を出し組ならボーナスも出す():
+	_show(["123m", "777s", "159m", ""], "", "")
 
 	assert_eq(view.status_text(0), "剛弾 威力12")
-	assert_eq(view.status_text(1), "あと1枚")
-	assert_eq(view.status_text(2), "組になっていない")
-	assert_eq(view.status_text(3), "あと3枚")
-	assert_eq(view.status_text(TileHand.PAIR), "ペアでない")
+	assert_eq(view.bonus_text(0), "連番！ 威力×2")
+	assert_eq(view.bonus_text(1), "3枚揃い！ 威力×3.5")
+	assert_eq(view.status_text(2), "剛弾 威力6")
+	assert_eq(view.bonus_text(2), "")
+	assert_eq(view.status_text(3), "空き")
+
+
+func test_あと1枚で組やペアになるなら待っている牌を出す():
+	_show(["45m", "1p"], "7z", "")
+
+	assert_eq(view.bonus_text(0), "待ち 3萬・6萬")
+	assert_eq(view.bonus_text(1), "")
+	assert_eq(view.bonus_text(TileHand.PAIR), "待ち 中")
+
+	_show(["45m", "1p"], "77z", "")
+	assert_eq(view.bonus_text(TileHand.PAIR), "ペア！")
 
 
 func test_完成すると役と倍率を出す():

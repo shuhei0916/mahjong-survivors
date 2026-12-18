@@ -667,3 +667,31 @@ func test_射程の長い武器だけが遠くの敵を撃つ():
 
 	assert_eq(stage.take_events().count("shoot"), 1)
 	assert_eq(stage.longest_range(), 450.0)
+
+
+func test_どの武器がどちらへ撃ったかを記録し取り出すと空になる():
+	var stage := _armed_stage([_weapon({"slot": 2})])
+	_target(stage, Vector2(250, 0))
+
+	for i in 11:
+		stage.step(0.1, Vector2.ZERO)
+
+	var shots := stage.take_shots()
+	assert_eq(shots.map(func(s: Dictionary): return s["weapon"]["slot"]), [-1, 2])
+	assert_almost_eq(shots[0]["direction"], Vector2.RIGHT, Vector2.ONE * 0.001)
+	assert_eq(stage.take_shots(), [])
+
+
+func test_武器ごとに次に撃つまでの溜まり具合が分かる():
+	var stage := _armed_stage([_weapon({"rate": 0.5})])
+	assert_eq(stage.weapon_charge(1), 0.0)
+
+	for i in 5:
+		stage.step(0.1, Vector2.ZERO)
+	assert_almost_eq(stage.weapon_charge(0), 0.5, 0.001)
+	assert_almost_eq(stage.weapon_charge(1), 0.25, 0.001)
+
+	# 敵がいなければ、溜まりきったまま待つ
+	for i in 30:
+		stage.step(0.1, Vector2.ZERO)
+	assert_almost_eq(stage.weapon_charge(1), 1.0, 0.001)

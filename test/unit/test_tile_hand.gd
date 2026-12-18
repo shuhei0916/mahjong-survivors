@@ -85,16 +85,6 @@ func test_同じ場所への移動や持っていない牌の移動はしない(
 	assert_false(hand.move(_tile("9m"), 0, 1))
 
 
-func test_配られた牌は組とペアを枠に並べ残りは控えに置く():
-	hand.deal(Tile.parse("9m123m555p11z46s7z2p"))
-
-	_assert_area(0, "123m")
-	_assert_area(1, "555p")
-	_assert_area(2, "")
-	_assert_area(TileHand.PAIR, "11z")
-	_assert_area(TileHand.BENCH, "9m2p46s7z")
-
-
 func test_武器4つとペアが揃うと完成():
 	for i in 4:
 		_put(i, ["123m", "456p", "777s", "555z"][i])

@@ -1,7 +1,7 @@
 class_name HandView
 extends VBoxContainer
 ## 戦闘の合間の画面で、武器の枠4つ・ペアの枠・控えを並べる。牌はドラッグ＆ドロップで動かす。
-## いっぱいの枠には、入れ替えたい牌の上に落とす。枠の下には、できた武器か、揃っていない理由を出す。
+## いっぱいの枠には、入れ替えたい牌の上に落とす。枠の下には武器の威力と、組になったボーナスか、待っている牌を出す。
 
 ## 牌を動かした
 signal changed
@@ -10,7 +10,7 @@ signal denied
 
 const COLOR_WEAPON := Color("7ee07e")
 const COLOR_COMPLETE := Color("f2c14e")
-const COLOR_BAD := Color("ff8a7a")
+const COLOR_NORMAL := Color("e8e8e8")
 const COLOR_HINT := Color("8a8fa0")
 const COLOR_SLOT := Color("14151a")
 const SLOT_PADDING := 8
@@ -22,6 +22,8 @@ var _attack := 0.0
 var _rows: Array[Container] = []
 ## 枠ごとの、下に出す文
 var _statuses: Array[Label] = []
+## 枠ごとの、威力の下に出すボーナスか待ち
+var _bonuses: Array[Label] = []
 var _summary := Label.new()
 var _bench_title := Label.new()
 
@@ -41,7 +43,8 @@ func _init() -> void:
 	for suit in HandWeapons.TYPES:
 		var suit_name: String = Tile.SUIT_LABELS.get(suit, "字牌")
 		types.append("%s=%s（%s）" % [suit_name, HandWeapons.TYPES[suit]["name"], HandWeapons.TYPES[suit]["trait"]])
-	_add_hint("牌をドラッグして枠に入れる。同じ種類の連番か、同じ牌3枚で武器になる\n武器　" + "　".join(types))
+	_add_hint("牌をドラッグして枠に入れると武器になる。同じ種類の連番なら威力×%s、同じ牌3枚なら×%s\n武器　%s"
+		% [_number(HandWeapons.BONUSES["run"]), _number(HandWeapons.BONUSES["triplet"]), "　".join(types)])
 	var yaku := PackedStringArray()
 	for yaku_name in Yaku.YAKU:
 		yaku.append("%s %d翻: %s" % [yaku_name, Yaku.YAKU[yaku_name]["han"], Yaku.YAKU[yaku_name]["condition"]])
@@ -50,6 +53,7 @@ func _init() -> void:
 
 func _make_slot(area: int, title: String) -> Control:
 	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 2)
 	var title_label := Label.new()
 	title_label.text = title
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -62,10 +66,12 @@ func _make_slot(area: int, title: String) -> Control:
 	panel.add_child(row)
 	_rows.append(row)
 	column.add_child(panel)
-	var status := Label.new()
-	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_statuses.append(status)
-	column.add_child(status)
+	for labels in [_statuses, _bonuses]:
+		var label := Label.new()
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		labels.append(label)
+		column.add_child(label)
+	_bonuses[-1].add_theme_font_size_override("font_size", 14)
 	return column
 
 
@@ -125,6 +131,10 @@ func status_text(area: int) -> String:
 	return _statuses[area].text
 
 
+func bonus_text(area: int) -> String:
+	return _bonuses[area].text
+
+
 func summary_text() -> String:
 	return _summary.text
 
@@ -176,18 +186,34 @@ func _start_drag(_at: Vector2, view: TileView, area: int) -> Dictionary:
 
 
 func _refresh_status(area: int) -> void:
-	var missing := TileHand.capacity(area) - _hand.areas[area].size()
-	var text := "あと%d枚" % missing
-	var color := COLOR_HINT
-	if missing == 0 and area == TileHand.PAIR:
-		text = "ペア" if _hand.has_pair() else "ペアでない"
-		color = COLOR_WEAPON if _hand.has_pair() else COLOR_BAD
-	elif missing == 0:
-		var weapon := HandWeapons.of_slot(_hand, area)
-		text = "組になっていない" if weapon.is_empty() else HandWeapons.describe(weapon, _attack)
-		color = COLOR_BAD if weapon.is_empty() else COLOR_WEAPON
-	_statuses[area].text = text
-	_statuses[area].add_theme_color_override("font_color", color)
+	var tiles := _hand.areas[area]
+	var kind := MeldFinder.kind_of(tiles)
+	var bonus := ""
+	var waits := MeldFinder.waits(tiles)
+	if area == TileHand.PAIR:
+		waits.clear()
+		if tiles.size() == 1:
+			waits.assign(tiles)
+		bonus = "ペア！" if _hand.has_pair() else ""
+	elif kind != "":
+		bonus = "%s！ 威力×%s" % ["連番" if kind == "run" else "3枚揃い", _number(HandWeapons.BONUSES[kind])]
+	var has_bonus := bonus != ""
+	if not waits.is_empty():
+		bonus = "待ち " + "・".join(PackedStringArray(waits.map(Tile.label)))
+	_bonuses[area].text = bonus
+	_bonuses[area].add_theme_color_override("font_color", COLOR_WEAPON if has_bonus else COLOR_COMPLETE)
+
+	var weapon := {} if area == TileHand.PAIR else HandWeapons.of_slot(_hand, area)
+	_statuses[area].text = "空き" if tiles.is_empty() else ""
+	if not weapon.is_empty():
+		_statuses[area].text = HandWeapons.describe(weapon, _attack)
+	_statuses[area].add_theme_color_override("font_color",
+		COLOR_HINT if tiles.is_empty() else (COLOR_WEAPON if has_bonus else COLOR_NORMAL))
+
+
+## 2.0 は「2」、3.5 は「3.5」と表す。
+func _number(value: float) -> String:
+	return str(roundi(value)) if value == roundf(value) else str(value)
 
 
 func _refresh_summary() -> void:

@@ -128,3 +128,20 @@ func test_デバッグ表示の文章に湧き方と敵の内訳を出す():
 	assert_string_contains(text, "追跡 1")
 	assert_string_contains(text, "突進 1")
 	assert_string_contains(text, "湧く数の倍率 ×%.2f" % Stage.count_multiplier(stage.number))
+
+
+func test_撃った武器の枠だけが光りすぐに消える():
+	var weapon := Stage.BASE_WEAPON.duplicate()
+	weapon["slot"] = 2
+	stage.weapons = [weapon]
+	var enemy := stage.spawn_enemy(stage.player_position + Vector2(250, 0))
+	enemy.move_speed = 0.0
+	assert_eq(view.flash_of(2), 0.0)
+
+	_advance(1.0)
+
+	assert_gt(view.flash_of(2), 0.5)
+	assert_eq(view.flash_of(0), 0.0)
+
+	_advance(StageView.FLASH_TIME + 0.1)
+	assert_eq(view.flash_of(2), 0.0)

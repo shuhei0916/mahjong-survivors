@@ -15,9 +15,10 @@ const PROJECTILE_RANGE_RATIO := 1.5
 const PROJECTILE_SPREAD := deg_to_rad(12.0)
 ## 攻撃ゲージがこの値まで溜まると1回攻撃する。素早さ10なら1秒に1回
 const ACTION_GAUGE := 100.0
-## 武器を持っていなくても撃つ、基本の攻撃。武器（手牌の3枚組）も同じ形で表す。
+## 武器を持っていなくても撃つ、基本の攻撃。武器（手牌の枠）も同じ形で表す。
+## slot は手牌の枠の番号（基本の攻撃は -1）。
 ## power は攻撃力、rate は撃つ速さ、range は射程に掛ける倍率。count は弾の数、pierce は貫通する数。suit は弾の色分けに使う牌の種類
-const BASE_WEAPON := {"suit": "", "power": 1.0, "rate": 1.0, "range": 1.0, "count": 1, "pierce": 0}
+const BASE_WEAPON := {"slot": -1, "suit": "", "power": 1.0, "rate": 1.0, "range": 1.0, "count": 1, "pierce": 0}
 ## HPがこの割合以下なら low_hp の条件が成立する
 const LOW_HP_RATIO := 0.5
 ## 盲目: 敵はプレイヤーを見失ってうろつき、接触ダメージも一定確率で外れる。突進や射撃もしない
@@ -118,6 +119,8 @@ var _next_history_time := HISTORY_INTERVAL
 var _exp_fraction := 0.0
 ## 表示用に記録した、弾が当たったときの位置・ダメージ・クリティカルかどうか。take_hits で取り出す
 var _hits: Array[Dictionary] = []
+## 表示用に記録した、撃った武器と向き {"weapon", "direction"}。take_shots で取り出す
+var _shots: Array[Dictionary] = []
 ## 効果音用に記録した出来事（shoot / hit / crit / kill / hurt / charge / enemy_shoot / pickup / clear / fail）。take_events で取り出す
 var _events: Array[String] = []
 
@@ -266,6 +269,7 @@ func _player_attack(delta: float) -> void:
 ## 狙った方向を中心に、弾の数だけ扇状に撃つ。弾の数と貫通は、武器の分とステータスで増えた分を足す。
 func _fire(weapon: Dictionary, direction: Vector2) -> void:
 	_events.append("shoot")
+	_shots.append({"weapon": weapon, "direction": direction})
 	var stats := Stats.calculate(_effects)
 	var count: int = weapon["count"] + int(stats["projectile_count"]) - 1
 	for i in count:
@@ -394,6 +398,18 @@ func take_hits() -> Array[Dictionary]:
 	var hits := _hits
 	_hits = []
 	return hits
+
+
+## 前回取り出してから撃った武器と向きを返し、記録を空にする（発射の演出用）。
+func take_shots() -> Array[Dictionary]:
+	var shots := _shots
+	_shots = []
+	return shots
+
+
+## weapons の index 番目の武器が、次に撃つまでにどれだけ溜まっているか（0〜1）。
+func weapon_charge(index: int) -> float:
+	return clampf(_gauges[index] / ACTION_GAUGE, 0.0, 1.0) if index < _gauges.size() else 0.0
 
 
 ## 前回取り出してから起きた出来事を起きた順に返し、記録を空にする（効果音用）。

@@ -45,6 +45,12 @@ const COLOR_CRIT := Color("ffd23f")
 const DROP_HEIGHT := 34.0
 ## 左上の HP・EXP バーの大きさ
 const BAR_SIZE := Vector2(260, 26)
+## 左端に出す手牌の、左上の位置・牌の大きさ・枠の間隔
+const HAND_POSITION := Vector2(18, 146)
+const HAND_TILE := Vector2(24, 32)
+const HAND_ROW_HEIGHT := 56.0
+## 武器を撃ったときに枠と銃口が光る秒数
+const FLASH_TIME := 0.25
 ## ダメージの数値が浮いている秒数と、その間に上がる高さ
 const DAMAGE_NUMBER_LIFETIME := 0.7
 const DAMAGE_NUMBER_RISE := 36.0
@@ -59,6 +65,8 @@ const COLOR_FAILED := Color("ff6b6b")
 var stage: Stage
 ## ステージ中のEXPを足したレベルを出すための、ステージ開始時のレベル
 var level: PlayerLevel
+## 左端に表示する手牌。null なら出さない
+var hand: TileHand
 ## ステージで起きた出来事の効果音を鳴らす先。null なら鳴らさない
 var sound: SoundPlayer
 ## F3 で切り替えるデバッグ表示
@@ -66,6 +74,8 @@ var debug_visible := false
 var _route_bar: RouteBar
 ## 浮いているダメージの数値: {position（アリーナの座標）, text, crit, age}
 var _damage_numbers: Array[Dictionary] = []
+## 撃ったときの光: {slot, suit, direction, age}
+var _flashes: Array[Dictionary] = []
 ## 地面の模様: {position, kind, size, angle}
 var _ground: Array[Dictionary] = []
 ## プレイヤーの目の向き（最後に動いた向き）
@@ -82,8 +92,10 @@ func _init() -> void:
 	_ground = _make_ground()
 
 
-func start(p_stage: Stage, p_level: PlayerLevel = null) -> void:
+func start(p_stage: Stage, p_level: PlayerLevel = null, p_hand: TileHand = null) -> void:
 	stage = p_stage
+	hand = p_hand
+	_flashes.clear()
 	level = p_level if p_level != null else PlayerLevel.new()
 	_damage_numbers.clear()
 	_end_time = -1.0
@@ -118,6 +130,7 @@ func _physics_process(delta: float) -> void:
 			finished.emit(stage)
 			return
 	_update_damage_numbers(delta)
+	_update_flashes(delta)
 	queue_redraw()
 
 
@@ -132,6 +145,23 @@ func ending_text() -> String:
 	if stage == null or _end_time < 0.0:
 		return ""
 	return "ステージクリア！" if stage.state == Stage.State.CLEARED else "力尽きた…"
+
+
+func _update_flashes(delta: float) -> void:
+	for flash in _flashes:
+		flash["age"] += delta
+	_flashes = _flashes.filter(func(f: Dictionary): return f["age"] < FLASH_TIME)
+	for shot in stage.take_shots():
+		_flashes.append({"slot": shot["weapon"]["slot"], "suit": shot["weapon"]["suit"], "direction": shot["direction"], "age": 0.0})
+
+
+## 手牌の枠の光の強さ。撃った瞬間が1で、FLASH_TIME 秒で0になる。
+func flash_of(slot: int) -> float:
+	var strength := 0.0
+	for flash in _flashes:
+		if flash["slot"] == slot:
+			strength = maxf(strength, 1.0 - flash["age"] / FLASH_TIME)
+	return strength
 
 
 func _update_damage_numbers(delta: float) -> void:
@@ -239,6 +269,7 @@ func _draw() -> void:
 		_draw_enemy(enemy, view_scale)
 	_draw_despawned(view_scale)
 	_draw_player(player, view_scale)
+	_draw_muzzles(player, view_scale)
 	for projectile in stage.enemy_projectiles:
 		var center := to_screen(projectile.position)
 		draw_circle(center, (Stage.ENEMY_PROJECTILE_RADIUS + 2.0) * view_scale, COLOR_OUTLINE)
@@ -251,6 +282,8 @@ func _draw() -> void:
 		draw_circle(tip, Stage.PROJECTILE_RADIUS * view_scale, PROJECTILE_COLORS[projectile.suit])
 	_draw_damage_numbers()
 	_draw_hud()
+	if hand != null:
+		_draw_hand()
 	if debug_visible:
 		_draw_debug()
 	_draw_ending()
@@ -291,6 +324,40 @@ func _draw_player(center: Vector2, view_scale: float) -> void:
 	draw_circle(center, radius + 2.5, COLOR_OUTLINE)
 	draw_circle(center, radius, COLOR_PLAYER)
 	_draw_eyes(center, radius, _facing)
+
+
+## 撃った瞬間、武器の色の光を撃った向きに出す。
+func _draw_muzzles(center: Vector2, view_scale: float) -> void:
+	for flash in _flashes:
+		var strength: float = 1.0 - flash["age"] / FLASH_TIME
+		var color := Color(PROJECTILE_COLORS[flash["suit"]], strength)
+		var angle: float = flash["direction"].angle()
+		draw_arc(center, (Stage.PLAYER_RADIUS + 14.0 - 8.0 * strength) * view_scale, angle - 0.6, angle + 0.6, 12, color, 5.0 * view_scale)
+
+
+## 左端に、武器の枠4つとペアの枠を縦に並べる。武器の下のバーは次に撃つまでの溜まり具合で、撃つと枠が光って跳ねる。
+func _draw_hand() -> void:
+	var charges := {}
+	var suits := {}
+	for i in stage.weapons.size():
+		charges[stage.weapons[i]["slot"]] = stage.weapon_charge(i)
+		suits[stage.weapons[i]["slot"]] = stage.weapons[i]["suit"]
+	for slot in TileHand.BENCH:
+		var flash := flash_of(slot)
+		var row := Rect2(HAND_POSITION + Vector2(0, HAND_ROW_HEIGHT * slot),
+			Vector2(HAND_TILE.x * TileHand.capacity(slot), HAND_TILE.y))
+		draw_rect(row.grow(3.0), COLOR_BAR_BACK)
+		if charges.has(slot):
+			var color: Color = PROJECTILE_COLORS[suits[slot]]
+			if flash > 0.0:
+				draw_rect(row.grow(3.0 + 4.0 * flash), Color(color, flash))
+			var bar := Rect2(row.position + Vector2(0, row.size.y + 5.0), Vector2(row.size.x, 5.0))
+			draw_rect(bar.grow(1.0), COLOR_OUTLINE)
+			draw_rect(Rect2(bar.position, Vector2(bar.size.x * charges[slot], bar.size.y)), color)
+		var tiles := hand.areas[slot]
+		for i in tiles.size():
+			var tile_rect := Rect2(row.position + Vector2(HAND_TILE.x * i, -5.0 * flash), HAND_TILE).grow(-1.5)
+			TileFace.draw(self, tile_rect, tiles[i])
 
 
 ## 白目と黒目。黒目は looking の向きに寄せる。
