@@ -36,7 +36,7 @@ static func choose(tiles: Array[int], goal: String) -> Array[int]:
 	return _arrange(melds, loose)
 
 
-## 始めの武器の弾が、敵1体にすべて当たったときの1分あたりのダメージ（クリティカルは平均で含め、毒と貫通は含めない）。
+## 始めの武器の弾が、敵1体にすべて当たったときの1分あたりのダメージ（クリティカルは平均で含め、毒・貫通・射程・守りは含めない）。
 static func dpm(hand: TileHand) -> float:
 	var total := 0.0
 	for weapon in HandWeapons.list(hand, Weapon.START):

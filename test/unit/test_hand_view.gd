@@ -86,14 +86,21 @@ func test_手牌の空いた所に落とすと取り手牌から外に落とす�
 	assert_eq(_shown(POOL), Tile.parse("3m"))
 
 
-func test_組になった枠だけに得られる倍率を出す():
-	_show("123m777s159m45m9p11z")
+func test_枠の下に実際に付くバフを出し組なら目立たせる():
+	_show("456m777s159m45m9p11z")
 
-	assert_eq(view.bonus_text(0), "バフ ×3")
-	assert_eq(view.bonus_text(1), "バフ ×5")
-	assert_eq(view.bonus_text(2), "")
-	assert_eq(view.bonus_text(3), "")
+	assert_eq(view.bonus_text(0), "攻撃力 +90%")
+	assert_eq(view.bonus_text(1), "クリダメージ +450%")
+	assert_eq(view.bonus_text(2), "HP +3\n攻撃力 +10%\n防御力 +2")
 	assert_eq(view.bonus_text(TileHand.PAIR), "")
+	assert_eq(view._bonuses[0].get_theme_color("font_color"), HandView.COLOR_BONUS)
+	assert_eq(view._bonuses[2].get_theme_color("font_color"), HandView.COLOR_LOOSE)
+
+
+func test_完成すると枠の下のバフに役の倍率が含まれる():
+	_show("456m123m789p123s11z")
+
+	assert_eq(view.bonus_text(0), "攻撃力 +108%")
 
 
 func test_完成したときだけ役と倍率を出す():
@@ -117,23 +124,40 @@ func test_枚数の警告は次へ進めなかったときだけ出て牌を動�
 	assert_eq(view.error_text(), "")
 
 
-func test_牌に重ねると武器の特徴と組の効果とクリックの働きが分かる():
-	_show("123p159m789s555z1m", "3s")
+func test_牌に重ねると1枚の効果と順子と刻子のボーナスが分かる():
+	_show("456m159m789s555z1m", "3s")
 
-	var meld := view.views(HAND)[0].description
-	assert_string_contains(meld, "1筒")
-	assert_string_contains(meld, "投射物の数 +0.15")
-	assert_string_contains(meld, "バフ ×3")
-	assert_string_contains(meld, "Fist")
-	assert_string_contains(meld, "投射物の数 +1.35")
-	assert_string_contains(meld, "クリックで捨てる")
-	var loose := view.views(HAND)[3].description
-	assert_string_contains(loose, "攻撃力 +10%")
-	assert_string_contains(loose, "連番か同じ牌3枚")
+	var lines := view.views(HAND)[0].description.split("\n")
+	assert_eq(Array(lines), [
+		"4萬（ウォリアー）",
+		"単体：攻撃力 +10%",
+		"順子ボーナス：攻撃力 +30%",
+		"刻子ボーナス：攻撃力 +50%",
+		"今の3枚の合計：攻撃力 +90%",
+		"クリックで捨てる",
+	])
 	var picked := view.views(POOL)[0].description
-	assert_string_contains(picked, "クリティカル率 +5%")
+	assert_string_contains(picked, "3索（ハンター）")
+	assert_string_contains(picked, "刻子ボーナス：素早さ +40%")
 	assert_string_contains(picked, "クリックで手牌へ")
+	assert_false(picked.contains("今の3枚の合計"))
 	assert_eq(view.views(HAND)[13].description, "")
+
+
+func test_字牌には順子ボーナスを出さない():
+	_show("456m159m789s111z1m")
+
+	var honor := view.views(HAND)[9].description
+	assert_string_contains(honor, "東（風牌）")
+	assert_string_contains(honor, "刻子ボーナス：素早さ +50%")
+	assert_false(honor.contains("順子"))
+
+
+func test_守りの牌はプレイヤー全体に効くと分かる():
+	_show("123m456m789s111z1m")
+
+	assert_string_contains(view.views(HAND)[0].description, "単体：HP +3（プレイヤー全体）")
+	assert_false(view.views(HAND)[3].description.contains("プレイヤー全体"))
 
 
 func test_カーソルを重ねている間だけ手牌や枚数を隠さない所に説明を出す():
@@ -168,5 +192,8 @@ func test_空いた所では説明を出さず牌を動かすと説明は消え�
 func test_枠ごとに持っている武器の名前を出す():
 	_show("123p159m789s555z1m")
 
-	assert_eq(range(4).map(view.weapon_text), ["Fist", "Fist", "武器なし", "武器なし"])
-	assert_string_contains(view.views(HAND)[6].description, "武器がない")
+	assert_eq(range(4).map(view.weapon_text), ["Fist", "Fist", "Fist", "Fist"])
+
+	var loadout: Array[String] = ["fist", "", "", ""]
+	view.show_hand(hand, loadout)
+	assert_eq(range(4).map(view.weapon_text), ["Fist", "武器なし", "武器なし", "武器なし"])

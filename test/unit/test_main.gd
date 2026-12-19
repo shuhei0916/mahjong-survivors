@@ -117,8 +117,8 @@ func test_入れ替えた手牌が次のウェーブの武器になる():
 
 	var weapons: Array[Dictionary] = main._stage_view.stage.weapons
 	assert_eq(weapons, HandWeapons.list(main._hand, Weapon.START))
-	assert_eq(weapons.map(func(w: Dictionary): return w["name"]), ["Fist", "Fist"])
-	assert_almost_eq(Stats.calculate(weapons[0]["effects"])["attack"], 19.0, 0.001, "萬子の連番")
+	assert_eq(weapons.map(func(w: Dictionary): return w["name"]), ["Fist", "Fist", "Fist", "Fist"])
+	assert_gte(main._stage_view.stage.player_max_hp, 127.0, "123萬の順子の最大HP")
 	assert_same(main._stage_view.hand, main._hand, "戦闘中も手牌を表示する")
 
 

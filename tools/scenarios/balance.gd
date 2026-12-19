@@ -34,7 +34,7 @@ func _measure(tiles: String, number: int, trials: int) -> String:
 	var hp := 0.0
 	var killed := 0.0
 	for trial in trials:
-		var stage := Stage.new([], trial + 1, number, null, weapons)
+		var stage := Stage.new(HandWeapons.player_effects(hand), trial + 1, number, null, weapons)
 		while stage.state == Stage.State.PLAYING:
 			stage.step(STEP, _steer(stage))
 		cleared += 1 if stage.state == Stage.State.CLEARED else 0

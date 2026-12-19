@@ -43,7 +43,7 @@ func test_完成できないときは組を多く残す():
 
 
 func test_完成の仕方が複数あるなら火力の高いほうを選ぶ():
-	assert_has(_yaku(_choose("123456789m123m55m789p", "fast")), "清一色")
+	assert_has(_yaku(_choose("456456456789m22m789p", "fast")), "清一色")
 
 
 func test_染め手の方針は完成していても1種類と字牌を残す():
@@ -66,5 +66,5 @@ func test_対々の方針は連番より同じ牌を残す():
 func test_理論DPMは武器の合計():
 	var hand := TileHand.new()
 	hand.deal(Tile.parse("123m456m789m123s1z"))
-	# Fist 2つ。攻撃力19 × 威力0.8 × 毎秒1.28回 × クリティカルの平均1.025
-	assert_almost_eq(AutoHand.dpm(hand), 19.0 * 0.8 * 1.28 * 1.025 * 2 * 60.0, 0.1)
+	# Fist 4つ。威力0.4 × 毎秒1.28回 × クリティカルの平均1.025 に、456萬の攻撃力と123索の素早さが付く
+	assert_almost_eq(AutoHand.dpm(hand), (10.0 + 19.0 + 10.0 + 17.2) * 0.4 * 1.28 * 1.025 * 60.0, 0.1)

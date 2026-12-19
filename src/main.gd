@@ -158,7 +158,7 @@ func _start_stage() -> void:
 	_hand.clear_pool()
 	_intermission.hide()
 	_stage_view.show()
-	_stage_view.start(Stage.new([], randi(), _stage_number, _wall, HandWeapons.list(_hand, _loadout)), _level, _hand)
+	_stage_view.start(Stage.new(HandWeapons.player_effects(_hand), randi(), _stage_number, _wall, HandWeapons.list(_hand, _loadout)), _level, _hand)
 
 
 func _show_intermission() -> void:
