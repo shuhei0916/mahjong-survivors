@@ -89,8 +89,8 @@ func test_手牌の空いた所に落とすと取り手牌から外に落とす�
 func test_組になった枠だけに得られる倍率を出す():
 	_show("123m777s159m45m9p11z")
 
-	assert_eq(view.bonus_text(0), "威力 ×7")
-	assert_eq(view.bonus_text(1), "威力 ×12")
+	assert_eq(view.bonus_text(0), "バフ ×3")
+	assert_eq(view.bonus_text(1), "バフ ×5")
 	assert_eq(view.bonus_text(2), "")
 	assert_eq(view.bonus_text(3), "")
 	assert_eq(view.bonus_text(TileHand.PAIR), "")
@@ -122,14 +122,16 @@ func test_牌に重ねると武器の特徴と組の効果とクリックの働�
 
 	var meld := view.views(HAND)[0].description
 	assert_string_contains(meld, "1筒")
-	assert_string_contains(meld, HandWeapons.TYPES["p"]["trait"])
-	assert_string_contains(meld, "威力 ×7")
+	assert_string_contains(meld, "投射物の数 +0.15")
+	assert_string_contains(meld, "バフ ×3")
+	assert_string_contains(meld, "Fist")
+	assert_string_contains(meld, "投射物の数 +1.35")
 	assert_string_contains(meld, "クリックで捨てる")
 	var loose := view.views(HAND)[3].description
-	assert_string_contains(loose, HandWeapons.TYPES["m"]["trait"])
+	assert_string_contains(loose, "攻撃力 +10%")
 	assert_string_contains(loose, "連番か同じ牌3枚")
 	var picked := view.views(POOL)[0].description
-	assert_string_contains(picked, HandWeapons.TYPES["s"]["trait"])
+	assert_string_contains(picked, "クリティカル率 +5%")
 	assert_string_contains(picked, "クリックで手牌へ")
 	assert_eq(view.views(HAND)[13].description, "")
 
@@ -161,3 +163,10 @@ func test_空いた所では説明を出さず牌を動かすと説明は消え�
 	assert_true(view._tip.visible)
 	view.click(HAND, 0)
 	assert_false(view._tip.visible)
+
+
+func test_枠ごとに持っている武器の名前を出す():
+	_show("123p159m789s555z1m")
+
+	assert_eq(range(4).map(view.weapon_text), ["Fist", "Fist", "武器なし", "武器なし"])
+	assert_string_contains(view.views(HAND)[6].description, "武器がない")

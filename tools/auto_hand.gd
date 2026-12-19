@@ -36,13 +36,15 @@ static func choose(tiles: Array[int], goal: String) -> Array[int]:
 	return _arrange(melds, loose)
 
 
-## 基本の攻撃と武器の弾が、敵1体にすべて当たったときの1分あたりのダメージ（クリティカルと貫通は含めない）。
+## 始めの武器の弾が、敵1体にすべて当たったときの1分あたりのダメージ（クリティカルは平均で含め、毒と貫通は含めない）。
 static func dpm(hand: TileHand) -> float:
-	var power := 0.0
-	for weapon in [Stage.BASE_WEAPON] + HandWeapons.list(hand):
-		power += weapon["power"] * weapon["rate"] * weapon["count"]
-	var shots_per_second: float = Stats.BASE["speed"] * 10.0 / Stage.ACTION_GAUGE
-	return power * Stats.BASE["attack"] * shots_per_second * 60.0
+	var total := 0.0
+	for weapon in HandWeapons.list(hand, Weapon.START):
+		var stats := Stats.calculate(weapon["effects"])
+		var shots: float = stats["speed"] * 10.0 / Stage.ACTION_GAUGE * weapon["rate"] * (weapon["count"] + stats["projectile_count"] - 1.0)
+		var crit: float = 1.0 + minf(stats["crit_chance"] / 100.0, 1.0) * (stats["crit_damage"] / 100.0 - 1.0)
+		total += stats["attack"] * weapon["power"] * shots * crit
+	return total * 60.0
 
 
 ## 方針に合う牌。染め手なら、いちばん多い種類と字牌。

@@ -4,6 +4,8 @@ extends Control
 
 ## 持っている牌と、敵が落とす牌の山。どちらもランをやり直すと新しくなる
 var _hand: TileHand
+## 枠ごとに持っている武器（Weapon.LIST の番号）。ランをやり直すと始めの武器に戻る
+var _loadout: Array[String] = []
 var _wall: TileWall
 var _level := PlayerLevel.new()
 ## 次に挑むウェーブ
@@ -156,7 +158,7 @@ func _start_stage() -> void:
 	_hand.clear_pool()
 	_intermission.hide()
 	_stage_view.show()
-	_stage_view.start(Stage.new([], randi(), _stage_number, _wall, HandWeapons.list(_hand)), _level, _hand)
+	_stage_view.start(Stage.new([], randi(), _stage_number, _wall, HandWeapons.list(_hand, _loadout)), _level, _hand)
 
 
 func _show_intermission() -> void:
@@ -165,7 +167,7 @@ func _show_intermission() -> void:
 	_route_bar.current = _stage_number
 	_message_label.visible = _message_label.text != ""
 	_level_label.text = "レベル %d　（EXP %d / %d）" % [_level.level, _level.exp, _level.exp_to_next()]
-	_hand_view.show_hand(_hand)
+	_hand_view.show_hand(_hand, _loadout)
 	_start_button.text = "GO\nウェーブ %d / %d" % [_stage_number, StageRoute.LENGTH]
 	_refresh_start_button()
 	_intermission.show()
@@ -198,6 +200,7 @@ func _on_stage_finished(stage: Stage) -> void:
 func _reset_run() -> void:
 	_wall = TileWall.new(randi())
 	_hand = TileHand.new()
+	_loadout = Weapon.START.duplicate()
 	var dealt: Array[int] = []
 	for i in TileHand.HAND_SIZE:
 		dealt.append(_wall.draw())

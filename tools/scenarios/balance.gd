@@ -1,7 +1,6 @@
 extends RefCounted
 ## 難しさの確認用。逃げ回る自動操縦でいくつかの手牌を戦わせ、ウェーブごとのクリア率・残りHP・倒した割合を出す（ヘッドレスで動く）。
-## 環境変数 STAGES（既定 1,3,5,7,10）、TRIALS（1条件あたりの回数、既定 4）、
-## LOOSE（組になっていない武器の威力に掛ける倍率。カンマ区切りで複数、既定 1）。
+## 環境変数 STAGES（既定 1,3,5,7,10）、TRIALS（1条件あたりの回数、既定 4）。
 
 const HANDS := {
 	"組なし": "159m147p258s135z7z",
@@ -16,25 +15,21 @@ const STEP := 1.0 / 30.0
 func run(_scene: Node) -> void:
 	var stages := _env("STAGES", "1,3,5,7,10").split(",")
 	var trials := int(_env("TRIALS", "4"))
-	for loose in _env("LOOSE", "1").split(","):
-		for hand_name in HANDS:
-			var cells := PackedStringArray()
-			for number in stages:
-				cells.append(_measure(HANDS[hand_name], float(loose), int(number), trials))
-			print("[balance] 組なし×%s %s | %s" % [loose, hand_name, " | ".join(cells)])
+	for hand_name in HANDS:
+		var cells := PackedStringArray()
+		for number in stages:
+			cells.append(_measure(HANDS[hand_name], int(number), trials))
+		print("[balance] %s | %s" % [hand_name, " | ".join(cells)])
 
 
 func _env(name: String, default: String) -> String:
 	return OS.get_environment(name) if OS.has_environment(name) else default
 
 
-func _measure(tiles: String, loose: float, number: int, trials: int) -> String:
+func _measure(tiles: String, number: int, trials: int) -> String:
 	var hand := TileHand.new()
 	hand.deal(Tile.parse(tiles))
-	var weapons := HandWeapons.list(hand)
-	for weapon in weapons:
-		if MeldFinder.kind_of(hand.slot_tiles(weapon["slot"])) == "":
-			weapon["power"] *= loose
+	var weapons := HandWeapons.list(hand, Weapon.START)
 	var cleared := 0
 	var hp := 0.0
 	var killed := 0.0

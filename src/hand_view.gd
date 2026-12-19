@@ -2,7 +2,7 @@ class_name HandView
 extends VBoxContainer
 ## 戦闘の合間の画面。上に場の牌（拾った牌と捨てた牌）、下の中央に手牌を並べる。
 ## 場の牌をクリックすると手牌に入り、手牌の牌をクリックすると場に捨てる。ドラッグで重ねると入れ替わる。
-## 組になった枠は縁を光らせ、下に得られる倍率を出す。牌にカーソルを重ねると説明が出る。
+## 組になった枠は縁を光らせ、下にバフの倍率を出す。枠の上には、その枠で持っている武器の名前を出す。牌にカーソルを重ねると説明が出る。
 
 ## 牌を動かした
 signal changed
@@ -29,11 +29,14 @@ const AREA_HINTS := {
 }
 
 var _hand: TileHand
+## 枠ごとに持っている武器（Weapon.LIST の番号）
+var _loadout: Array[String] = Weapon.START
 var _pool := HFlowContainer.new()
 var _summary := Label.new()
 ## 手牌の枚数が合わず、次へ進めなかったときの警告
 var _error := Label.new()
-## 枠ごとの、牌を並べる入れ物、その背景、下に出す倍率
+## 枠ごとの、上に出す武器の名前、牌を並べる入れ物、その背景、下に出す倍率
+var _weapons: Array[Label] = []
 var _rows: Array[HBoxContainer] = []
 var _panels: Array[PanelContainer] = []
 var _bonuses: Array[Label] = []
@@ -69,6 +72,7 @@ func _init() -> void:
 	_extra_row = _rows.pop_back()
 	_panels.pop_back()
 	_bonuses.pop_back()
+	_weapons.pop_back()
 
 	_tip = _make_panel(PANEL_PADDING)
 	_tip.get_theme_stylebox("panel").bg_color = COLOR_TIP
@@ -128,6 +132,10 @@ func _make_middle() -> Control:
 func _make_slot() -> Control:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 2)
+	var weapon := Label.new()
+	weapon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_weapons.append(weapon)
+	column.add_child(weapon)
 	var panel := _make_panel(SLOT_PADDING)
 	_panels.append(panel)
 	var row := HBoxContainer.new()
@@ -161,8 +169,9 @@ func add_side_control(control: Control) -> void:
 	_side.add_child(control)
 
 
-func show_hand(hand: TileHand) -> void:
+func show_hand(hand: TileHand, loadout: Array[String] = Weapon.START) -> void:
 	_hand = hand
+	_loadout = loadout
 	_refresh()
 
 
@@ -176,6 +185,10 @@ func views(area: TileHand.Area) -> Array[TileView]:
 		for view in container.get_children():
 			result.append(view)
 	return result
+
+
+func weapon_text(slot: int) -> String:
+	return _weapons[slot].text
 
 
 func bonus_text(slot: int) -> String:
@@ -288,28 +301,29 @@ func _show_tip(view: TileView, area: TileHand.Area) -> void:
 func _describe(area: TileHand.Area, index: int, tile: int) -> String:
 	if tile == TileHand.NONE:
 		return ""
-	var lines := PackedStringArray([Tile.label(tile)])
+	var lines := PackedStringArray(["%s　%s" % [Tile.label(tile), _describe_effects(HandWeapons.TILE_EFFECTS[Tile.suit(tile)])]])
 	var slot := index / TileHand.MELD_SIZE
 	if area == TileHand.Area.HAND and slot < TileHand.MELD_SLOTS:
 		var tiles := _hand.slot_tiles(slot)
-		lines.append("この3枚は%s" % _describe_weapon(HandWeapons.main_suit(tiles)))
 		match MeldFinder.kind_of(tiles):
 			"run":
-				lines.append("連番なので威力 ×%d" % roundi(HandWeapons.BONUSES["run"]))
+				lines.append("連番なのでバフ ×%d" % roundi(HandWeapons.BONUSES["run"]))
 			"triplet":
-				lines.append("同じ牌3枚なので威力 ×%d" % roundi(HandWeapons.BONUSES["triplet"]))
+				lines.append("同じ牌3枚なのでバフ ×%d" % roundi(HandWeapons.BONUSES["triplet"]))
 			_:
-				lines.append("左から順の連番か同じ牌3枚にすると強くなる")
+				lines.append("左から順の連番か同じ牌3枚にするとバフが増える")
+		if _loadout[slot] == Weapon.NONE:
+			lines.append("この枠には武器がないので、バフは効かない（役には数える）")
+		else:
+			lines.append("%s に %s" % [Weapon.LIST[_loadout[slot]]["name"], _describe_effects(HandWeapons.effects(_hand, slot))])
 	elif area == TileHand.Area.HAND and index < TileHand.COMPLETE_SIZE:
-		lines.append("武器4つが組で、ここが同じ牌2枚なら完成")
-	else:
-		lines.append(_describe_weapon(Tile.suit(tile)))
+		lines.append("4つの枠が組で、ここが同じ牌2枚なら完成")
 	lines.append(AREA_HINTS[area])
 	return "\n".join(lines)
 
 
-func _describe_weapon(suit: String) -> String:
-	return "%sの武器: %s" % [HandWeapons.TYPES[suit]["name"], HandWeapons.TYPES[suit]["trait"]]
+func _describe_effects(effects: Array) -> String:
+	return Stats.describe(effects).replace("\n", "、")
 
 
 func _start_drag(_at: Vector2, view: TileView, area: TileHand.Area, index: int) -> Variant:
@@ -328,7 +342,11 @@ func _start_drag(_at: Vector2, view: TileView, area: TileHand.Area, index: int) 
 func _refresh_slot(slot: int) -> void:
 	# ペアには単独の効果がないので、揃ったことを縁だけで示す
 	var bonus := HandWeapons.bonus(_hand.slot_tiles(slot))
-	_bonuses[slot].text = "威力 ×%d" % roundi(bonus) if bonus > 1.0 else ""
+	if slot < TileHand.MELD_SLOTS:
+		var armed := _loadout[slot] != Weapon.NONE
+		_weapons[slot].text = Weapon.LIST[_loadout[slot]]["name"] if armed else "武器なし"
+		_weapons[slot].modulate.a = 1.0 if armed else 0.4
+	_bonuses[slot].text = "バフ ×%d" % roundi(bonus) if bonus > 1.0 else ""
 	var lit := bonus > 1.0 or (slot == TileHand.PAIR and _hand.has_pair())
 	var style: StyleBoxFlat = _panels[slot].get_theme_stylebox("panel")
 	style.set_border_width_all(2 if lit else 0)
@@ -341,4 +359,4 @@ func _refresh_summary() -> void:
 		_summary.text = ""
 		return
 	var names := PackedStringArray(yaku.map(func(y: Dictionary): return "%s %d翻" % [y["name"], y["han"]]))
-	_summary.text = "完成！　%s　→　全部の武器の威力 ×%.1f" % ["・".join(names), Yaku.multiplier(_hand)]
+	_summary.text = "完成！　%s　→　全部の組のバフ ×%.1f" % ["・".join(names), Yaku.multiplier(_hand)]

@@ -15,10 +15,11 @@ const PROJECTILE_RANGE_RATIO := 1.5
 const PROJECTILE_SPREAD := deg_to_rad(12.0)
 ## 攻撃ゲージがこの値まで溜まると1回攻撃する。素早さ10なら1秒に1回
 const ACTION_GAUGE := 100.0
-## 武器を持っていなくても撃つ、基本の攻撃。武器（手牌の枠）も同じ形で表す。
+## 武器を1つも持っていないときの、基本の攻撃。武器も同じ形で表す。
 ## slot は手牌の枠の番号（基本の攻撃は -1）。
-## power は攻撃力、rate は撃つ速さ、range は射程に掛ける倍率。count は弾の数、pierce は貫通する数。suit は弾の色分けに使う牌の種類
-const BASE_WEAPON := {"slot": -1, "suit": "", "power": 1.0, "rate": 1.0, "range": 1.0, "count": 1, "pierce": 0}
+## power は攻撃力、rate は撃つ速さ、range は射程に掛ける倍率。count は弾の数、pierce は貫通する数。suit は弾の色分けに使う牌の種類。
+## effects はこの武器の攻撃だけに効くバフ（Stats の効果）
+const BASE_WEAPON := {"slot": -1, "suit": "", "power": 1.0, "rate": 1.0, "range": 1.0, "count": 1, "pierce": 0, "effects": []}
 ## HPがこの割合以下なら low_hp の条件が成立する
 const LOW_HP_RATIO := 0.5
 ## 盲目: 敵はプレイヤーを見失ってうろつき、接触ダメージも一定確率で外れる。突進や射撃もしない
@@ -92,7 +93,7 @@ var history: Array[Dictionary] = []
 ## このウェーブで得たEXPと倒した敵の数
 var exp := 0
 var kills := 0
-## 基本の攻撃と、持っている武器。それぞれが別々に敵を狙って撃つ
+## 持っている武器（なければ基本の攻撃）。それぞれが別々に敵を狙って撃つ
 var weapons: Array[Dictionary] = []
 ## 敵を倒したときに牌が落ちる確率（テストで変えられる）
 var drop_chance: float
@@ -104,7 +105,6 @@ var loot: Array[int] = []
 var despawned: Array[StageEnemy] = []
 
 var _effects: Array
-var _on_hits: Array
 var _rng := RandomNumberGenerator.new()
 ## 落ちる牌を引く山
 var _wall: TileWall
@@ -126,12 +126,12 @@ var _events: Array[String] = []
 
 
 func _init(player_effects: Array, seed: int, p_number := 1, wall: TileWall = null, p_weapons: Array[Dictionary] = []) -> void:
-	weapons = [BASE_WEAPON]
-	weapons.append_array(p_weapons)
+	weapons = p_weapons.duplicate()
+	if weapons.is_empty():
+		weapons.append(BASE_WEAPON)
 	number = p_number
 	duration = minf(DURATION_START + DURATION_GROWTH * (number - 1), DURATION_MAX)
 	_effects = player_effects
-	_on_hits = player_effects.filter(func(e: Dictionary): return e["type"] == "on_hit")
 	_rng.seed = seed
 	_loot_rng.seed = seed + 1
 	_wall = wall if wall != null else TileWall.new(seed)
@@ -255,7 +255,7 @@ func _player_attack(delta: float) -> void:
 	_gauges.resize(weapons.size())
 	for i in weapons.size():
 		var weapon := weapons[i]
-		_gauges[i] += Stats.calculate(_effects)["speed"] * 10.0 * weapon["rate"] * delta
+		_gauges[i] += Stats.calculate(_effects + weapon["effects"])["speed"] * 10.0 * weapon["rate"] * delta
 		while _gauges[i] >= ACTION_GAUGE:
 			var target := _nearest_enemy_within(attack_range(weapon))
 			if target == null:
@@ -270,7 +270,7 @@ func _player_attack(delta: float) -> void:
 func _fire(weapon: Dictionary, direction: Vector2) -> void:
 	_events.append("shoot")
 	_shots.append({"weapon": weapon, "direction": direction})
-	var stats := Stats.calculate(_effects)
+	var stats := Stats.calculate(_effects + weapon["effects"])
 	var count: int = weapon["count"] + int(stats["projectile_count"]) - 1
 	for i in count:
 		var angle := (i - (count - 1) / 2.0) * PROJECTILE_SPREAD
@@ -279,6 +279,7 @@ func _fire(weapon: Dictionary, direction: Vector2) -> void:
 		projectile.pierce_left = weapon["pierce"] + int(stats["pierce"])
 		projectile.power = weapon["power"]
 		projectile.suit = weapon["suit"]
+		projectile.effects = weapon["effects"]
 		projectiles.append(projectile)
 
 
@@ -300,7 +301,7 @@ func _hit_enemies_on_path(projectile: StageProjectile, from: Vector2) -> bool:
 		if hit == null:
 			return false
 		projectile.hit_enemies.append(hit)
-		_hit(hit, projectile.power)
+		_hit(hit, projectile.power, projectile.effects)
 		if projectile.pierce_left <= 0:
 			return true
 		projectile.pierce_left -= 1
@@ -324,9 +325,10 @@ func _first_enemy_on_segment(from: Vector2, to: Vector2, exclude: Array[StageEne
 	return first
 
 
-## 弾が当たった敵にダメージと on_hit を与える。条件付き効果はその敵の状態で判定する。
-func _hit(enemy: StageEnemy, power := 1.0) -> void:
-	var stats := Stats.calculate(_effects, _context(enemy))
+## 弾が当たった敵にダメージと on_hit を与える。weapon_effects は撃った武器のバフ。条件付き効果はその敵の状態で判定する。
+func _hit(enemy: StageEnemy, power: float, weapon_effects: Array) -> void:
+	var effects := _effects + weapon_effects
+	var stats := Stats.calculate(effects, _context(enemy))
 	var damage: float = stats["attack"] * power
 	var crit: bool = _rng.randf() * 100.0 < stats["crit_chance"]
 	if crit:
@@ -335,8 +337,8 @@ func _hit(enemy: StageEnemy, power := 1.0) -> void:
 	enemy.hp -= dealt
 	_hits.append({"position": enemy.position, "damage": dealt, "crit": crit})
 	_events.append("crit" if crit else "hit")
-	for on_hit in _on_hits:
-		if _rng.randf() * 100.0 < on_hit["chance"]:
+	for on_hit in effects:
+		if on_hit["type"] == "on_hit" and _rng.randf() * 100.0 < on_hit["chance"]:
 			_apply_status(enemy, on_hit["apply"], stats)
 	if enemy.hp <= 0.0:
 		_defeat(enemy)
@@ -421,7 +423,7 @@ func take_events() -> Array[String]:
 
 ## 武器の射程。この距離以内の敵を狙う
 func attack_range(weapon := BASE_WEAPON) -> float:
-	return Stats.calculate(_effects)["range"] * weapon["range"]
+	return Stats.calculate(_effects + weapon["effects"])["range"] * weapon["range"]
 
 
 ## 持っている武器のうち、いちばん長い射程（表示用）

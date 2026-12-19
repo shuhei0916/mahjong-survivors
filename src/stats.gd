@@ -119,7 +119,7 @@ static func _describe_one(effect: Dictionary) -> String:
 	match effect["type"]:
 		"flat":
 			var unit := "%" if PERCENT_STATS.has(effect["stat"]) else ""
-			text = "%s +%d%s" % [label, effect["value"], unit]
+			text = "%s +%s%s" % [label, _format_number(effect["value"]), unit]
 		"increased":
 			text = "%s +%d%%" % [label, effect["value"]]
 		"more":

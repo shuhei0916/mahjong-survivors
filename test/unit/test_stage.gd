@@ -612,14 +612,18 @@ func test_武器がなくても基本の攻撃はする():
 	assert_eq(_armed_stage([]).weapons, [Stage.BASE_WEAPON])
 
 
-func test_武器は基本の攻撃とは別に撃つ():
+func test_武器を持つと基本の攻撃はなくなる():
+	assert_eq(_armed_stage([_weapon({"slot": 1})]).weapons, [_weapon({"slot": 1})])
+
+
+func test_武器はそれぞれ別に撃つ():
 	var stage := _armed_stage([_weapon(), _weapon()])
 	_target(stage, Vector2(250, 0))
 
 	for i in 11:
 		stage.step(0.1, Vector2.ZERO)
 
-	assert_eq(stage.take_events().count("shoot"), 3)
+	assert_eq(stage.take_events().count("shoot"), 2)
 
 
 func test_武器の威力は攻撃力に掛かる():
@@ -659,7 +663,7 @@ func test_武器ごとの弾の数と貫通はステータスの分に足され�
 
 
 func test_射程の長い武器だけが遠くの敵を撃つ():
-	var stage := _armed_stage([_weapon({"range": 1.5})])
+	var stage := _armed_stage([_weapon(), _weapon({"range": 1.5})])
 	_target(stage, Vector2(400, 0))
 
 	for i in 11:
@@ -670,20 +674,20 @@ func test_射程の長い武器だけが遠くの敵を撃つ():
 
 
 func test_どの武器がどちらへ撃ったかを記録し取り出すと空になる():
-	var stage := _armed_stage([_weapon({"slot": 2})])
+	var stage := _armed_stage([_weapon({"slot": 0}), _weapon({"slot": 2})])
 	_target(stage, Vector2(250, 0))
 
 	for i in 11:
 		stage.step(0.1, Vector2.ZERO)
 
 	var shots := stage.take_shots()
-	assert_eq(shots.map(func(s: Dictionary): return s["weapon"]["slot"]), [-1, 2])
+	assert_eq(shots.map(func(s: Dictionary): return s["weapon"]["slot"]), [0, 2])
 	assert_almost_eq(shots[0]["direction"], Vector2.RIGHT, Vector2.ONE * 0.001)
 	assert_eq(stage.take_shots(), [])
 
 
 func test_武器ごとに次に撃つまでの溜まり具合が分かる():
-	var stage := _armed_stage([_weapon({"rate": 0.5})])
+	var stage := _armed_stage([_weapon(), _weapon({"rate": 0.5})])
 	assert_eq(stage.weapon_charge(1), 0.0)
 
 	for i in 5:
@@ -695,3 +699,44 @@ func test_武器ごとに次に撃つまでの溜まり具合が分かる():
 	for i in 30:
 		stage.step(0.1, Vector2.ZERO)
 	assert_almost_eq(stage.weapon_charge(1), 1.0, 0.001)
+
+
+func test_武器のバフはその武器の攻撃だけに効く():
+	var buff := {"type": "increased", "stat": "attack", "value": 100}
+	var stage := _armed_stage([_weapon({"effects": [buff]}), _weapon()])
+	_target(stage, Vector2(100, 0))
+
+	for i in 15:
+		stage.step(0.1, Vector2.ZERO)
+
+	var damages := stage.take_hits().map(func(h: Dictionary): return roundi(h["damage"]))
+	damages.sort()
+	assert_eq(damages, [10, 20])
+
+
+func test_武器のバフで速さと射程と弾の数と貫通が変わる():
+	var stage := _armed_stage([_weapon({"effects": [
+		{"type": "increased", "stat": "speed", "value": 100},
+		{"type": "increased", "stat": "range", "value": 50},
+		{"type": "flat", "stat": "projectile_count", "value": 1},
+		{"type": "flat", "stat": "pierce", "value": 1},
+	]})])
+	assert_eq(stage.longest_range(), 450.0)
+	_target(stage, Vector2(440, 0))
+
+	for i in 6:
+		stage.step(0.1, Vector2.ZERO)
+
+	assert_eq(stage.take_events().count("shoot"), 1)
+	assert_eq(stage.projectiles.size(), 2)
+	assert_eq(stage.projectiles[0].pierce_left, 1)
+
+
+func test_武器のバフの状態異常はその武器が当たったときに付く():
+	var poison := {"type": "on_hit", "chance": 100, "apply": "poison"}
+	for armed in [true, false]:
+		var stage := _armed_stage([_weapon({"effects": [poison] if armed else []})])
+		_target(stage, Vector2(100, 0))
+		for i in 15:
+			stage.step(0.1, Vector2.ZERO)
+		assert_eq(stage.enemies[0].statuses.has("poison"), armed)

@@ -116,8 +116,9 @@ func test_入れ替えた手牌が次のウェーブの武器になる():
 	main._start_button.pressed.emit()
 
 	var weapons: Array[Dictionary] = main._stage_view.stage.weapons
-	assert_eq(weapons, [Stage.BASE_WEAPON] + HandWeapons.list(main._hand))
-	assert_almost_eq(weapons[1]["power"], HandWeapons.TYPES["m"]["power"] * HandWeapons.BONUSES["run"], 0.001, "萬子の連番")
+	assert_eq(weapons, HandWeapons.list(main._hand, Weapon.START))
+	assert_eq(weapons.map(func(w: Dictionary): return w["name"]), ["Fist", "Fist"])
+	assert_almost_eq(Stats.calculate(weapons[0]["effects"])["attack"], 19.0, 0.001, "萬子の連番")
 	assert_same(main._stage_view.hand, main._hand, "戦闘中も手牌を表示する")
 
 

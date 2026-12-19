@@ -63,8 +63,8 @@ func test_対々の方針は連番より同じ牌を残す():
 		assert_eq(counts[tile], 2)
 
 
-func test_理論DPMは基本の攻撃と武器の合計():
+func test_理論DPMは武器の合計():
 	var hand := TileHand.new()
 	hand.deal(Tile.parse("123m456m789m123s1z"))
-	# 基本 10/秒、萬子と索子の連番はどちらも 6.3/秒
-	assert_almost_eq(AutoHand.dpm(hand), (10.0 + 6.3 * 4) * 60.0, 0.1)
+	# Fist 2つ。攻撃力19 × 威力0.8 × 毎秒1.28回 × クリティカルの平均1.025
+	assert_almost_eq(AutoHand.dpm(hand), 19.0 * 0.8 * 1.28 * 1.025 * 2 * 60.0, 0.1)
