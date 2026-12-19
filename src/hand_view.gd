@@ -2,7 +2,7 @@ class_name HandView
 extends VBoxContainer
 ## 戦闘の合間の画面。上に場の牌（拾った牌と捨てた牌）、下の中央に手牌を並べる。
 ## 場の牌をクリックすると手牌に入り、手牌の牌をクリックすると場に捨てる。ドラッグで重ねると入れ替わる。
-## 組になった枠は縁を光らせ、下に3枚のバフの合計を出す。枠の上には、その枠で持っている武器の名前を出す。牌にカーソルを重ねると説明が出る。
+## 組になった枠は縁を光らせ、下に3枚のバフの合計を出す。枠の上には、その枠で持っている武器の名前を出す。牌にカーソルを重ねるとカード（TileCard）が出る。
 
 ## 牌を動かした
 signal changed
@@ -10,13 +10,10 @@ signal changed
 signal denied
 
 const COLOR_BONUS := Color("7ee07e")
-## 組になっていない枠のバフ
-const COLOR_LOOSE := Color("8a8f9c")
 const COLOR_COMPLETE := Color("f2c14e")
 const COLOR_ERROR := Color("ff6b6b")
 const COLOR_PANEL := Color("14151a")
-const COLOR_TIP := Color("2c303b")
-## 説明と、牌や警告との間に空ける幅
+## カードと、牌や警告との間に空ける幅
 const TIP_GAP := 6.0
 const PANEL_PADDING := 8
 const SLOT_PADDING := 4
@@ -28,10 +25,6 @@ const BONUS_FONT_SIZE := 14
 const BONUS_HEIGHT := 66.0
 ## 次へ進むボタンの幅
 const SIDE_WIDTH := 170.0
-const AREA_HINTS := {
-	TileHand.Area.HAND: "クリックで捨てる",
-	TileHand.Area.POOL: "クリックで手牌へ（残すと捨てられる）",
-}
 
 var _hand: TileHand
 ## 枠ごとに持っている武器（Weapon.LIST の番号）
@@ -44,14 +37,13 @@ var _error := Label.new()
 var _weapons: Array[Label] = []
 var _rows: Array[HBoxContainer] = []
 var _panels: Array[PanelContainer] = []
-var _bonuses: Array[Label] = []
+var _bonuses: Array[VBoxContainer] = []
 ## 15枚目からの牌（捨てるまでの仮置き）
 var _extra_gap := Control.new()
 var _extra_column: Control
 var _extra_row: HBoxContainer
-## カーソルを重ねた牌の説明
-var _tip: PanelContainer
-var _tip_label := Label.new()
+## カーソルを重ねた牌のカード
+var _tip := TileCard.new()
 ## 役・警告・次へ進むボタンの段
 var _middle: Control
 ## 次へ進むボタンを置く場所
@@ -79,13 +71,9 @@ func _init() -> void:
 	_bonuses.pop_back()
 	_weapons.pop_back()
 
-	_tip = _make_panel(PANEL_PADDING)
-	_tip.get_theme_stylebox("panel").bg_color = COLOR_TIP
 	# 並びの外に、ほかの物より手前に出す
 	_tip.top_level = true
-	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tip.hide()
-	_tip.add_child(_tip_label)
 	add_child(_tip)
 
 
@@ -149,12 +137,11 @@ func _make_slot() -> Control:
 	panel.add_child(row)
 	_rows.append(row)
 	column.add_child(panel)
-	var label := Label.new()
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", BONUS_FONT_SIZE)
-	label.custom_minimum_size.y = BONUS_HEIGHT
-	_bonuses.append(label)
-	column.add_child(label)
+	var bonuses := VBoxContainer.new()
+	bonuses.add_theme_constant_override("separation", 0)
+	bonuses.custom_minimum_size.y = BONUS_HEIGHT
+	_bonuses.append(bonuses)
+	column.add_child(bonuses)
 	return column
 
 
@@ -197,7 +184,7 @@ func weapon_text(slot: int) -> String:
 
 
 func bonus_text(slot: int) -> String:
-	return _bonuses[slot].text
+	return "\n".join(PackedStringArray(_bonuses[slot].get_children().map(func(row: EffectRow): return row.text())))
 
 
 func summary_text() -> String:
@@ -277,8 +264,7 @@ func _reserve_extra_row() -> void:
 func _make_tile(area: TileHand.Area, index: int) -> TileView:
 	var tiles := _hand.tiles if area == TileHand.Area.HAND else _hand.pool
 	var view := TileView.new(tiles[index] if index < tiles.size() else TileHand.NONE)
-	view.description = _describe(area, index, view.tile)
-	view.mouse_entered.connect(_show_tip.bind(view, area))
+	view.mouse_entered.connect(_show_tip.bind(view, area, index))
 	view.mouse_exited.connect(_tip.hide)
 	view.clicked.connect(click.bind(area, index))
 	view.set_drag_forwarding(_start_drag.bind(view, area, index), _can_drop,
@@ -286,11 +272,13 @@ func _make_tile(area: TileHand.Area, index: int) -> TileView:
 	return view
 
 
-## 手牌の説明は、手牌と警告を隠さないようその上に、場の牌の説明は牌のすぐ下に出す。
-func _show_tip(view: TileView, area: TileHand.Area) -> void:
-	if view.description == "":
+## 手牌のカードは、手牌と警告を隠さないようその上に、場の牌のカードは牌のすぐ下に出す。
+func _show_tip(view: TileView, area: TileHand.Area, index: int) -> void:
+	if view.tile == TileHand.NONE:
 		return
-	_tip_label.text = view.description
+	var slot := index / TileHand.MELD_SIZE
+	var in_meld_slot := area == TileHand.Area.HAND and slot < TileHand.MELD_SLOTS
+	_tip.show_tile(view.tile, MeldFinder.kind_of(_hand.slot_tiles(slot)) if in_meld_slot else "")
 	_tip.show()
 	_tip.reset_size()
 	var tile_rect := view.get_global_rect()
@@ -300,27 +288,6 @@ func _show_tip(view: TileView, area: TileHand.Area) -> void:
 		_tip.global_position.y = _middle.global_position.y - _tip.size.y - TIP_GAP
 	else:
 		_tip.global_position.y = tile_rect.end.y + TIP_GAP
-
-
-## 牌にカーソルを重ねたときの説明。
-func _describe(area: TileHand.Area, index: int, tile: int) -> String:
-	if tile == TileHand.NONE:
-		return ""
-	var effect := HandWeapons.tile_effect(tile)
-	var scope := "（プレイヤー全体）" if HandWeapons.is_for_player(effect) else ""
-	var lines := PackedStringArray(["%s（%s）" % [Tile.label(tile), HandWeapons.class_label(tile)]])
-	lines.append("単体：%s%s" % [Stats.describe([effect]), scope])
-	if tile < Tile.HONOR_START:
-		lines.append("順子ボーナス：%s" % Stats.describe([HandWeapons.scaled(effect, HandWeapons.BONUSES["run"])]))
-	lines.append("刻子ボーナス：%s" % Stats.describe([HandWeapons.scaled(effect, HandWeapons.BONUSES["triplet"])]))
-	if area == TileHand.Area.HAND:
-		var slot := index / TileHand.MELD_SIZE
-		if slot < TileHand.MELD_SLOTS:
-			lines.append("今の3枚の合計：%s" % Stats.describe(HandWeapons.effects(_hand, slot)).replace("\n", "、"))
-		elif slot == TileHand.PAIR:
-			lines.append("4つの枠が組で、ここが同じ牌2枚なら完成")
-	lines.append(AREA_HINTS[area])
-	return "\n".join(lines)
 
 
 func _start_drag(_at: Vector2, view: TileView, area: TileHand.Area, index: int) -> Variant:
@@ -344,12 +311,23 @@ func _refresh_slot(slot: int) -> void:
 		var armed := _loadout[slot] != Weapon.NONE
 		_weapons[slot].text = Weapon.LIST[_loadout[slot]]["name"] if armed else "武器なし"
 		_weapons[slot].modulate.a = 1.0 if armed else 0.4
-		# 枠の幅に収まるよう短くする
-		_bonuses[slot].text = Stats.describe(HandWeapons.effects(_hand, slot)).replace("クリティカル", "クリ")
-		_bonuses[slot].add_theme_color_override("font_color", COLOR_BONUS if is_meld else COLOR_LOOSE)
+		_refresh_bonuses(slot, is_meld)
 	var lit := is_meld or (is_pair and _hand.has_pair())
 	var style: StyleBoxFlat = _panels[slot].get_theme_stylebox("panel")
 	style.set_border_width_all(2 if lit else 0)
+
+
+## 枠の3枚のバフの合計。組になっていなければ灰色で出す。
+func _refresh_bonuses(slot: int, is_meld: bool) -> void:
+	for child in _bonuses[slot].get_children():
+		_bonuses[slot].remove_child(child)
+		child.queue_free()
+	for effect in HandWeapons.effects(_hand, slot):
+		# 枠の幅に収まるよう、名前を短くする
+		var row := EffectRow.new(effect, BONUS_FONT_SIZE, TileCard.COLOR_VALUE if is_meld else TileCard.COLOR_OFF,
+			EffectRow.COLOR_NAME if is_meld else TileCard.COLOR_OFF, true)
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		_bonuses[slot].add_child(row)
 
 
 ## 完成したときだけ、役と倍率を出す。

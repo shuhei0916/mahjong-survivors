@@ -273,3 +273,15 @@ func test_内訳でも百分率のステータスのflatは数値にパーセン
 	var sources := [{"label": "鋭い目", "effects": [{"type": "flat", "stat": "crit_chance", "value": 3}]}]
 
 	assert_eq(Stats.breakdown("crit_chance", sources), ["基礎 5%", "鋭い目　+3%"])
+
+
+func test_効果を名前と値に分けて出せる():
+	for expected in [
+		["攻撃力", "+10%", {"type": "increased", "stat": "attack", "value": 10.0}],
+		["HP", "+3", {"type": "flat", "stat": "hp", "value": 3.0}],
+		["クリティカル率", "+5%", {"type": "flat", "stat": "crit_chance", "value": 5.0}],
+		["投射物の数", "+0.17", {"type": "flat", "stat": "projectile_count", "value": 0.17}],
+		["毒の確率", "+5%", {"type": "on_hit", "apply": "poison", "chance": 5.0}],
+	]:
+		assert_eq(Stats.effect_name(expected[2]), expected[0])
+		assert_eq(Stats.effect_value(expected[2]), expected[1])

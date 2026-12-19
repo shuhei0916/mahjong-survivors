@@ -10,8 +10,6 @@ const COLOR_EMPTY := Color("4a4e59")
 
 ## 牌の番号。空いた場所なら TileHand.NONE
 var tile: int
-## カーソルを重ねたときに HandView が出す説明
-var description := ""
 var _hovered := false
 var _pressed := false
 

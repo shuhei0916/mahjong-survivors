@@ -90,11 +90,11 @@ func test_枠の下に実際に付くバフを出し組なら目立たせる():
 	_show("456m777s159m45m9p11z")
 
 	assert_eq(view.bonus_text(0), "攻撃力 +90%")
-	assert_eq(view.bonus_text(1), "クリダメージ +450%")
+	assert_eq(view.bonus_text(1), "クリダメ +450%")
 	assert_eq(view.bonus_text(2), "HP +3\n攻撃力 +10%\n防御力 +2")
 	assert_eq(view.bonus_text(TileHand.PAIR), "")
-	assert_eq(view._bonuses[0].get_theme_color("font_color"), HandView.COLOR_BONUS)
-	assert_eq(view._bonuses[2].get_theme_color("font_color"), HandView.COLOR_LOOSE)
+	assert_eq(view._bonuses[0].get_child(0).value_color(), TileCard.COLOR_VALUE)
+	assert_eq(view._bonuses[2].get_child(0).value_color(), TileCard.COLOR_OFF)
 
 
 func test_完成すると枠の下のバフに役の倍率が含まれる():
@@ -124,40 +124,22 @@ func test_枚数の警告は次へ進めなかったときだけ出て牌を動�
 	assert_eq(view.error_text(), "")
 
 
-func test_牌に重ねると1枚の効果と順子と刻子のボーナスが分かる():
-	_show("456m159m789s555z1m", "3s")
+func test_牌に重ねるとその牌とできている組のカードを出す():
+	_show("456m777s159m45m9p1z", "3s")
 
-	var lines := view.views(HAND)[0].description.split("\n")
-	assert_eq(Array(lines), [
-		"4萬（ウォリアー）",
-		"単体：攻撃力 +10%",
-		"順子ボーナス：攻撃力 +30%",
-		"刻子ボーナス：攻撃力 +50%",
-		"今の3枚の合計：攻撃力 +90%",
-		"クリックで捨てる",
-	])
-	var picked := view.views(POOL)[0].description
-	assert_string_contains(picked, "3索（ハンター）")
-	assert_string_contains(picked, "刻子ボーナス：素早さ +40%")
-	assert_string_contains(picked, "クリックで手牌へ")
-	assert_false(picked.contains("今の3枚の合計"))
-	assert_eq(view.views(HAND)[13].description, "")
+	view.views(HAND)[0].mouse_entered.emit()
+	assert_eq(view._tip.lines()[0], "4萬")
+	assert_eq(view._tip.bonus_color("run"), TileCard.COLOR_VALUE)
 
+	view.views(HAND)[3].mouse_entered.emit()
+	assert_eq(view._tip.bonus_color("triplet"), TileCard.COLOR_VALUE)
 
-func test_字牌には順子ボーナスを出さない():
-	_show("456m159m789s111z1m")
+	view.views(HAND)[6].mouse_entered.emit()
+	assert_eq(view._tip.bonus_color("run"), TileCard.COLOR_OFF)
 
-	var honor := view.views(HAND)[9].description
-	assert_string_contains(honor, "東（風牌）")
-	assert_string_contains(honor, "刻子ボーナス：素早さ +50%")
-	assert_false(honor.contains("順子"))
-
-
-func test_守りの牌はプレイヤー全体に効くと分かる():
-	_show("123m456m789s111z1m")
-
-	assert_string_contains(view.views(HAND)[0].description, "単体：HP +3（プレイヤー全体）")
-	assert_false(view.views(HAND)[3].description.contains("プレイヤー全体"))
+	view.views(POOL)[0].mouse_entered.emit()
+	assert_eq(view._tip.lines()[0], "3索")
+	assert_eq(view._tip.bonus_color("run"), TileCard.COLOR_OFF)
 
 
 func test_カーソルを重ねている間だけ手牌や枚数を隠さない所に説明を出す():
@@ -170,7 +152,7 @@ func test_カーソルを重ねている間だけ手牌や枚数を隠さない�
 	await wait_process_frames(2)
 
 	assert_true(view._tip.visible)
-	assert_eq(view._tip_label.text, tile.description)
+	assert_eq(view._tip.lines()[0], "1筒")
 	assert_lt(view._tip.get_global_rect().end.y, view._error.get_global_rect().position.y)
 
 	tile.mouse_exited.emit()

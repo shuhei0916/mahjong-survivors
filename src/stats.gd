@@ -69,7 +69,7 @@ const STATUS_LABELS := {
 }
 
 
-## ステータスのアイコン（assets/icons/<ステータス名>.svg）
+## ステータスや状態異常のアイコン（assets/icons/<名前>.svg）
 static func icon_path(stat: String) -> String:
 	return "res://assets/icons/%s.svg" % stat
 
@@ -95,6 +95,25 @@ static func format_value(stat: String, value: float) -> String:
 	if CAPS.has(stat) and value >= CAPS[stat]:
 		text += "（上限）"
 	return text
+
+
+## 効果1つのアイコン。状態異常の付与なら、その状態異常のもの。
+static func effect_icon_path(effect: Dictionary) -> String:
+	return icon_path(effect["apply"] if effect["type"] == "on_hit" else effect_stat(effect))
+
+
+## 効果1つの名前と値（「攻撃力」と「+10%」）。flat・increased・on_hit だけに使う。
+static func effect_name(effect: Dictionary) -> String:
+	if effect["type"] == "on_hit":
+		return "%sの確率" % STATUS_LABELS[effect["apply"]]
+	return LABELS[effect["stat"]]
+
+
+static func effect_value(effect: Dictionary) -> String:
+	if effect["type"] == "on_hit":
+		return "+%s%%" % _format_number(effect["chance"])
+	var percent: bool = effect["type"] == "increased" or PERCENT_STATS.has(effect["stat"])
+	return "+%s%s" % [_format_number(effect["value"]), "%" if percent else ""]
 
 
 ## 効果を「攻撃力 +3」「攻撃力 +10%」「攻撃力 ×1.3」のような表示用の文字列にする。
