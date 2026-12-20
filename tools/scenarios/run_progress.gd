@@ -39,7 +39,7 @@ func _play(plan: Dictionary, seed: int) -> Array:
 		var goal: String = plan["then"] if number >= plan["switch_at"] else plan["first"]
 		hand.deal(AutoHand.choose(owned, goal))
 		assert(hand.is_ready())
-		var stage := Stage.new(HandWeapons.player_effects(hand), seed * 100 + number, number, wall, HandWeapons.list(hand, Weapon.START))
+		var stage := Stage.new(HandBuffs.effects(hand), seed * 100 + number, number, wall, Weapon.equip(Weapon.START, ""))
 		var loot := _fight(stage) if _env("BATTLE", "0") == "1" else _draw(stage, wall, seed)
 		waves.append({
 			"complete": hand.is_complete(), "han": Yaku.han(hand), "dpm": AutoHand.dpm(hand),

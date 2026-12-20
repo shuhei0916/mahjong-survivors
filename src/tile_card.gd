@@ -43,7 +43,7 @@ func show_tile(tile: int, kind := "") -> void:
 	_lines.clear()
 	_bonus_values.clear()
 	_column.add_child(_make_header(tile))
-	var effect := HandWeapons.tile_effect(tile)
+	var effect := HandBuffs.tile_effect(tile)
 	var row := EffectRow.new(effect, TEXT_SIZE, COLOR_VALUE)
 	_column.add_child(row)
 	_lines.append(row.text())
@@ -75,17 +75,17 @@ func _make_header(tile: int) -> Control:
 	var titles := VBoxContainer.new()
 	titles.add_theme_constant_override("separation", 0)
 	titles.add_child(_make_label(Tile.label(tile), NAME_SIZE, Color.WHITE))
-	titles.add_child(_make_label(HandWeapons.class_label(tile), TEXT_SIZE, COLOR_LABEL))
+	titles.add_child(_make_label(HandBuffs.class_label(tile), TEXT_SIZE, COLOR_LABEL))
 	header.add_child(titles)
 	_lines.append(Tile.label(tile))
-	_lines.append(HandWeapons.class_label(tile))
+	_lines.append(HandBuffs.class_label(tile))
 	return header
 
 
 func _make_bonus(kind: String, effect: Dictionary, active: bool) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 4)
-	var value := Stats.effect_value(HandWeapons.scaled(effect, HandWeapons.BONUSES[kind]))
+	var value := Stats.effect_value(HandBuffs.scaled(effect, HandBuffs.BONUSES[kind]))
 	row.add_child(_make_label(BONUS_LABELS[kind], TEXT_SIZE, COLOR_LABEL if active else COLOR_OFF))
 	_bonus_values[kind] = _make_label(value, TEXT_SIZE, COLOR_VALUE if active else COLOR_OFF)
 	row.add_child(_bonus_values[kind])

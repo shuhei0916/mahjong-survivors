@@ -86,21 +86,23 @@ func test_手牌の空いた所に落とすと取り手牌から外に落とす�
 	assert_eq(_shown(POOL), Tile.parse("3m"))
 
 
-func test_枠の下に実際に付くバフを出し組なら目立たせる():
-	_show("456m777s159m45m9p11z")
+func test_手牌の下に13枚のバフの合計を出す():
+	_show("456m777s159m45m9p1z")
 
-	assert_eq(view.bonus_text(0), "攻撃力 +90%")
-	assert_eq(view.bonus_text(1), "クリダメ +450%")
-	assert_eq(view.bonus_text(2), "HP +3\n攻撃力 +10%\n防御力 +2")
-	assert_eq(view.bonus_text(TileHand.PAIR), "")
-	assert_eq(view._bonuses[0].get_child(0).value_color(), TileCard.COLOR_VALUE)
-	assert_eq(view._bonuses[2].get_child(0).value_color(), TileCard.COLOR_OFF)
+	var expected := HandBuffs.effects(hand).map(func(e: Dictionary): return EffectRow.new(e, 14, Color.WHITE, Color.WHITE, true))
+	assert_eq(view.bonus_text(), "\n".join(expected.map(func(r: EffectRow): return r.text())))
+	for row in expected:
+		row.free()
 
 
-func test_完成すると枠の下のバフに役の倍率が含まれる():
-	_show("456m123m789p123s11z")
+func test_組になった牌に組ごとの色の印を付ける():
+	_show("6m1z4m5m7s7s2p7s")
 
-	assert_eq(view.bonus_text(0), "攻撃力 +108%")
+	var marks := view.views(HAND).slice(0, 8).map(func(v: TileView): return v.mark)
+	var run: Color = HandView.GROUP_COLORS[0]
+	var triplet: Color = HandView.GROUP_COLORS[1]
+	var none := TileView.NO_MARK
+	assert_eq(marks, [run, none, run, run, triplet, triplet, none, triplet])
 
 
 func test_完成したときだけ役と倍率を出す():
@@ -125,7 +127,7 @@ func test_枚数の警告は次へ進めなかったときだけ出て牌を動�
 
 
 func test_牌に重ねるとその牌とできている組のカードを出す():
-	_show("456m777s159m45m9p1z", "3s")
+	_show("456m777s19m46p29p1z", "3s")
 
 	view.views(HAND)[0].mouse_entered.emit()
 	assert_eq(view._tip.lines()[0], "4萬")
@@ -171,14 +173,14 @@ func test_空いた所では説明を出さず牌を動かすと説明は消え�
 	assert_false(view._tip.visible)
 
 
-func test_枠ごとに持っている武器の名前を出す():
+func test_持っている武器の名前を出す():
 	_show("123p159m789s555z1m")
 
-	assert_eq(range(4).map(view.weapon_text), ["Fist", "Fist", "Fist", "Fist"])
+	assert_string_contains(view.weapon_text(), "Fist ×4")
 
 	var loadout: Array[String] = ["fist", "", "", ""]
 	view.show_hand(hand, loadout)
-	assert_eq(range(4).map(view.weapon_text), ["Fist", "武器なし", "武器なし", "武器なし"])
+	assert_false(view.weapon_text().contains("×"))
 
 
 func test_整理ボタンで手牌だけが組ごとに並ぶ():

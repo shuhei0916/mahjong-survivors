@@ -1,6 +1,6 @@
 extends Control
 ## ゲームの進行と画面の切り替え。配られた牌を並べる画面から始まり、ウェーブ（戦闘）と交互に進む。
-## 合間の画面では、場に並んだ拾った牌を手牌に取り、いらない牌を場に捨てて13枚に戻し、並べ替えて武器を組み立てる。
+## 合間の画面では、場に並んだ拾った牌を手牌に取り、いらない牌を場に捨てて13枚に戻し、組を作って強くなる。
 
 ## 持っている牌と、敵が落とす牌の山。どちらもランをやり直すと新しくなる
 var _hand: TileHand
@@ -158,7 +158,7 @@ func _start_stage() -> void:
 	_hand.clear_pool()
 	_intermission.hide()
 	_stage_view.show()
-	_stage_view.start(Stage.new(HandWeapons.player_effects(_hand), randi(), _stage_number, _wall, HandWeapons.list(_hand, _loadout)), _level, _hand)
+	_stage_view.start(Stage.new(HandBuffs.effects(_hand), randi(), _stage_number, _wall, Weapon.equip(_loadout, HandBuffs.main_suit(_hand.tiles))), _level, _hand)
 
 
 func _show_intermission() -> void:

@@ -11,11 +11,8 @@ func before_each():
 	hand.deal(Tile.parse(DEALT))
 
 
-func test_配られた牌は並べ替えずに手牌に入り3枚ずつ武器の枠になる():
+func test_配られた牌は並べ替えずに手牌に入る():
 	assert_eq(hand.tiles, Tile.parse(DEALT))
-	assert_eq(hand.slot_tiles(0), Tile.parse("9m1z5p"))
-	assert_eq(hand.slot_tiles(3), Tile.parse("6p2z8s"))
-	assert_eq(hand.slot_tiles(TileHand.PAIR), Tile.parse("3z"))
 
 
 func test_拾った牌を取ると手牌の右端に加わり13枚を超えられる():
@@ -59,7 +56,7 @@ func test_13枚から捨てると空きができ次に取った牌がそこに�
 
 	hand.take(0)
 
-	assert_eq(hand.slot_tiles(0), Tile.parse("9m2m5p"))
+	assert_eq(hand.tiles.slice(0, 3), Tile.parse("9m2m5p"))
 
 
 func test_捨てた牌は場の牌の末尾に並び手牌に戻せる():
@@ -134,15 +131,51 @@ func test_次へ進むと場の牌がなくなり手牌は残る():
 	assert_eq(hand.tiles, Tile.parse(DEALT))
 
 
-func test_武器4つとペアが揃うと完成():
+func test_4組とペアが揃うと並び順に関係なく完成():
 	hand.deal(Tile.parse("123m456p777s555z2m"))
 	assert_false(hand.is_complete(), "あと1枚足りない")
 	hand.deal(Tile.parse("123m456p777s555z23m"))
 	assert_false(hand.is_complete(), "ペアでない")
-	hand.deal(Tile.parse("132m456p777s555z22m"))
-	assert_false(hand.is_complete(), "連番の順に並んでいない")
 	hand.deal(Tile.parse("123m456p777s555z22m"))
 	assert_true(hand.is_complete())
+	hand.deal(Tile.parse("2m5z4p1m7s5z2m6p7s3m5z2m7s5p"))
+	assert_true(hand.is_complete(), "ばらばらの順")
+
+
+## 牌ごとの、属する組の番号
+func _group_ids(text: String) -> Array[int]:
+	hand.deal(Tile.parse(text))
+	return hand.group_ids()
+
+
+func test_離れた牌でも組を見つける():
+	assert_eq(_group_ids("6m1z4m7s7s5m7s").slice(0, 7), [0, -1, 0, 1, 1, 0, 1])
+	assert_eq(hand.kind_at(0), "run")
+	assert_eq(hand.kind_at(3), "triplet")
+	assert_eq(hand.kind_at(1), "")
+
+
+func test_4枚の形からは組を1つだけ作り1枚余る():
+	assert_eq(_group_ids("3445m").slice(0, 4), [0, 0, -1, 0])
+
+
+func test_空いた所はどの組でもない():
+	assert_eq(_group_ids("").size(), 13)
+	assert_eq(hand.group_ids().count(TileHand.NONE), 13)
+
+
+func test_完成したときだけペアも見分ける():
+	assert_eq(_group_ids("99m123m456p777s555z").slice(0, 2), [TileHand.PAIR, TileHand.PAIR])
+	assert_eq(hand.kind_at(0), "pair")
+	assert_eq(_group_ids("99m123m456p777s1z").slice(0, 2), [TileHand.NONE, TileHand.NONE])
+
+
+func test_牌を動かすと組を見つけ直す():
+	_group_ids("124m1z")
+	hand.gain(Tile.parse("3m"))
+	assert_eq(hand.melds(), [])
+	hand.swap(TileHand.Area.POOL, 0, 3)
+	assert_eq(hand.melds().size(), 1)
 
 
 ## 整理した手牌を、並んだ順の表記にする（空きは除く）
@@ -161,7 +194,7 @@ func _expected(text: String) -> String:
 	return " ".join(Tile.parse(text.replace(" ", "")).map(Tile.label))
 
 
-func test_整理すると組を左の枠から詰め残りを順に並べる():
+func test_整理すると組を左から詰め残りを順に並べる():
 	assert_eq(_sorted_labels("6m1z4m1m9p2m5s1m3m5m2s7z4p"), _expected("123m 456m 1m 49p 25s 17z"))
 
 
@@ -188,7 +221,7 @@ func test_13枚を超えた分も失わず右に並べる():
 	hand.deal(Tile.parse(text))
 	hand.sort()
 
-	assert_eq(hand.slot_tiles(TileHand.PAIR), Tile.parse("22z"))
+	assert_eq(hand.tiles.slice(12, 14), Tile.parse("22z"))
 	assert_eq(hand.tiles.slice(14), Tile.parse("5m9p3s"))
 	assert_eq(Tile.counts(hand.tiles), Tile.counts(Tile.parse(text)))
 

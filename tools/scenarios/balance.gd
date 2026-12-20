@@ -29,12 +29,12 @@ func _env(name: String, default: String) -> String:
 func _measure(tiles: String, number: int, trials: int) -> String:
 	var hand := TileHand.new()
 	hand.deal(Tile.parse(tiles))
-	var weapons := HandWeapons.list(hand, Weapon.START)
+	var weapons := Weapon.equip(Weapon.START, "")
 	var cleared := 0
 	var hp := 0.0
 	var killed := 0.0
 	for trial in trials:
-		var stage := Stage.new(HandWeapons.player_effects(hand), trial + 1, number, null, weapons)
+		var stage := Stage.new(HandBuffs.effects(hand), trial + 1, number, null, weapons)
 		while stage.state == Stage.State.PLAYING:
 			stage.step(STEP, _steer(stage))
 		cleared += 1 if stage.state == Stage.State.CLEARED else 0

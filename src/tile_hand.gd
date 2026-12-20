@@ -2,25 +2,27 @@ class_name TileHand
 extends RefCounted
 ## プレイヤーの手牌と、場の牌（戦闘で拾った牌と、手牌から捨てた牌）。
 ## 本物の麻雀と同じく、牌を手牌に取ってからいらない牌を捨てて13枚に戻す。取っている間は13枚を超えてよい。
-## 先頭から3枚ずつが武器の枠4つ、その次の2枚がペアの枠で、15枚目からは捨てるまでの仮置き。
+## 組は牌の並び順に関係なく見つける。15枚目からは捨てるまでの仮置き。
 
 enum Area { HAND, POOL }
 
 const NONE := -1
 const HAND_SIZE := 13
-## 武器4つとペアが揃った、完成の枚数
+## 4組とペアが揃った、完成の枚数
 const COMPLETE_SIZE := 14
 ## 取っている間に持てる枚数。画面の幅に収まるまで
 const MAX_SIZE := 24
-## 武器の枠の数と、ペアの枠の番号
-const MELD_SLOTS := 4
+## 作れる組の数と、group_ids でのペアの番号
+const MAX_MELDS := 4
 const PAIR := 4
-const MELD_SIZE := 3
 
 ## 手牌。13枚より少なければ、空いた所は NONE（13枚を超えている間は空きはない）
 var tiles: Array[int] = []
 ## 場の牌。手牌に取らずに残したものは、次のウェーブへ進むと捨てられる
 var pool: Array[int] = []
+## 組を見つけた結果 {"melds", "pair"} と、そのときの手牌。牌が動いていなければ使い回す
+var _groups := {}
+var _grouped_tiles: Array[int] = []
 
 
 func _init() -> void:
@@ -57,7 +59,7 @@ func take(index: int) -> bool:
 	return true
 
 
-## 手牌から捨てる。ほかの武器の並びが崩れないよう、捨てた跡には右端の牌を入れる。
+## 手牌から捨てる。ほかの牌の並びが崩れないよう、捨てた跡には右端の牌を入れる。
 func discard(index: int) -> bool:
 	if tiles[index] == NONE:
 		return false
@@ -86,27 +88,74 @@ func swap(area: Area, index: int, to: int) -> bool:
 	return true
 
 
-## 手牌を並べ直す。組を左の枠から詰め、残りを種類と数字の順に並べる。並びが変わったら true。
-## 組の数、完成するか（4組のときにペアも取れるか）、刻子の数の順に優先する。
-func sort() -> bool:
-	var held := tiles.filter(func(tile: int): return tile != NONE)
+## 見つけた組（左から小さい順の3枚）の並び。
+func melds() -> Array:
+	return _find_groups()["melds"]
+
+
+## 手牌の並び順に、属する組の番号（melds の順。ペアは PAIR、どれでもなければ NONE）を返す。
+## 同じ牌が余っているときは、左の牌から組に入れる。
+func group_ids() -> Array[int]:
+	var ids: Array[int] = []
+	ids.resize(tiles.size())
+	ids.fill(NONE)
+	var groups := _find_groups()
+	for i in groups["melds"].size():
+		_mark_group(ids, groups["melds"][i], i)
+	if groups["pair"] != NONE:
+		_mark_group(ids, [groups["pair"], groups["pair"]], PAIR)
+	return ids
+
+
+func _mark_group(ids: Array[int], group: Array, id: int) -> void:
+	for tile in group:
+		for i in tiles.size():
+			if tiles[i] == tile and ids[i] == NONE:
+				ids[i] = id
+				break
+
+
+## index 番目の牌が入っている組の種類（MeldFinder.kind_of と同じ。ペアは "pair"）。どの組でもなければ ""。
+func kind_at(index: int) -> String:
+	var id := group_ids()[index]
+	if id == NONE:
+		return ""
+	return "pair" if id == PAIR else MeldFinder.kind_of(melds()[id])
+
+
+## 手牌から組を選ぶ。組の数、完成するか（4組のときにペアも取れるか）、刻子の数の順に優先する。
+func _find_groups() -> Dictionary:
+	if not _groups.is_empty() and _grouped_tiles == tiles:
+		return _groups
 	var best := {"score": -1, "melds": [], "pair": NONE}
-	MeldFinder.each_choice(held, MELD_SLOTS, true, func(melds: Array, counts: Array[int]):
+	MeldFinder.each_choice(_held(), MAX_MELDS, true, func(melds: Array, counts: Array[int]):
 		var pair := NONE
-		if melds.size() == MELD_SLOTS:
+		if melds.size() == MAX_MELDS:
 			pair = range(Tile.KINDS).reduce(func(found: int, tile: int): return tile if found == NONE and counts[tile] >= 2 else found, NONE)
 		var triplets := melds.filter(func(meld: Array): return meld[0] == meld[1]).size()
 		var score := melds.size() * 100 + (10 if pair != NONE else 0) + triplets
 		if score > best["score"]:
 			best["score"] = score
-			best["melds"] = melds
+			best["melds"] = melds.map(func(meld: Array): return Array(meld, TYPE_INT, "", null))
 			best["pair"] = pair)
+	_groups = best
+	_grouped_tiles = tiles.duplicate()
+	return best
+
+
+func _held() -> Array[int]:
+	return tiles.filter(func(tile: int): return tile != NONE)
+
+
+## 手牌を並べ直す。組を左から詰め、残りを種類と数字の順に並べる。並びが変わったら true。
+func sort() -> bool:
+	var groups := _find_groups()
 	var sorted: Array[int] = []
-	for meld in best["melds"]:
+	for meld in groups["melds"]:
 		sorted.append_array(meld)
-	if best["pair"] != NONE:
-		sorted.append_array([best["pair"], best["pair"]])
-	var rest := held.duplicate()
+	if groups["pair"] != NONE:
+		sorted.append_array([groups["pair"], groups["pair"]])
+	var rest := _held()
 	for tile in sorted:
 		rest.erase(tile)
 	rest.sort()
@@ -128,22 +177,6 @@ func clear_pool() -> void:
 	pool.clear()
 
 
-## 枠に入っている牌。
-func slot_tiles(slot: int) -> Array[int]:
-	var start := slot * MELD_SIZE
-	return tiles.slice(start, mini(start + MELD_SIZE, COMPLETE_SIZE)).filter(func(tile: int): return tile != NONE)
-
-
-## 武器の枠4つとペアの枠がすべて揃った14枚か（和了の形）。
+## 4組とペアが揃った14枚か（和了の形）。
 func is_complete() -> bool:
-	if tiles.size() != COMPLETE_SIZE:
-		return false
-	for slot in MELD_SLOTS:
-		if MeldFinder.kind_of(slot_tiles(slot)) == "":
-			return false
-	return has_pair()
-
-
-func has_pair() -> bool:
-	var pair := slot_tiles(PAIR)
-	return pair.size() == 2 and pair[0] == pair[1]
+	return count() == COMPLETE_SIZE and _find_groups()["pair"] != NONE

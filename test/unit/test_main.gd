@@ -108,7 +108,7 @@ func test_次のウェーブに進むと取らなかった牌は捨てられ手�
 	assert_eq(main._hand.tiles, tiles)
 
 
-func test_入れ替えた手牌が次のウェーブの武器になる():
+func test_入れ替えた手牌のバフが次のウェーブで効く():
 	_clear_with_loot("123m")
 	for i in 3:
 		main._hand_view.drop(TileHand.Area.POOL, i, TileHand.Area.HAND, i)
@@ -116,7 +116,6 @@ func test_入れ替えた手牌が次のウェーブの武器になる():
 	main._start_button.pressed.emit()
 
 	var weapons: Array[Dictionary] = main._stage_view.stage.weapons
-	assert_eq(weapons, HandWeapons.list(main._hand, Weapon.START))
 	assert_eq(weapons.map(func(w: Dictionary): return w["name"]), ["Fist", "Fist", "Fist", "Fist"])
 	assert_gte(main._stage_view.stage.player_max_hp, 127.0, "123萬の順子の最大HP")
 	assert_same(main._stage_view.hand, main._hand, "戦闘中も手牌を表示する")

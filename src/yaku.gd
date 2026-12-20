@@ -24,7 +24,7 @@ static func list(hand: TileHand) -> Array[Dictionary]:
 	var names: Array[String] = ["ツモ"]
 	if tiles.all(_is_simple):
 		names.append("タンヤオ")
-	if range(TileHand.MELD_SLOTS).all(func(i: int): return MeldFinder.kind_of(hand.slot_tiles(i)) == "triplet"):
+	if hand.melds().all(func(meld: Array[int]): return MeldFinder.kind_of(meld) == "triplet"):
 		names.append("対々和")
 	var suits := {}
 	for tile in tiles:

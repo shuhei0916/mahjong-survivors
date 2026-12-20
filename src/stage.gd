@@ -16,7 +16,7 @@ const PROJECTILE_SPREAD := deg_to_rad(12.0)
 ## 攻撃ゲージがこの値まで溜まると1回攻撃する。素早さ10なら1秒に1回
 const ACTION_GAUGE := 100.0
 ## 武器を1つも持っていないときの、基本の攻撃。武器も同じ形で表す。
-## slot は手牌の枠の番号（基本の攻撃は -1）。
+## slot は武器の枠の番号（基本の攻撃は -1）。
 ## power は攻撃力、rate は撃つ速さ、range は射程に掛ける倍率。count は弾の数、pierce は貫通する数。suit は弾の色分けに使う牌の種類。
 ## effects はこの武器の攻撃だけに効くバフ（Stats の効果）
 const BASE_WEAPON := {"slot": -1, "suit": "", "power": 1.0, "rate": 1.0, "range": 1.0, "count": 1, "pierce": 0, "effects": []}
@@ -271,16 +271,24 @@ func _fire(weapon: Dictionary, direction: Vector2) -> void:
 	_events.append("shoot")
 	_shots.append({"weapon": weapon, "direction": direction})
 	var stats := Stats.calculate(_effects + weapon["effects"])
-	var count: int = weapon["count"] + int(stats["projectile_count"]) - 1
+	var count: int = weapon["count"] + _roll_count(stats["projectile_count"]) - 1
 	for i in count:
 		var angle := (i - (count - 1) / 2.0) * PROJECTILE_SPREAD
 		var projectile := StageProjectile.new(player_position, direction.rotated(angle) * PROJECTILE_SPEED)
 		projectile.max_distance = attack_range(weapon) * PROJECTILE_RANGE_RATIO
-		projectile.pierce_left = weapon["pierce"] + int(stats["pierce"])
+		projectile.pierce_left = weapon["pierce"] + _roll_count(stats["pierce"])
 		projectile.power = weapon["power"]
 		projectile.suit = weapon["suit"]
 		projectile.effects = weapon["effects"]
 		projectiles.append(projectile)
+
+
+## 小数の分は、その確率で1つ増やして整数にする（1.25 なら4回に1回だけ 2）。
+func _roll_count(amount: float) -> int:
+	# 計算の誤差で 1.0 が 0.9999… になっても減らないよう、わずかに足す
+	var whole := floori(amount + 0.0001)
+	var fraction := amount - whole
+	return whole + (1 if fraction > 0.0001 and _rng.randf() < fraction else 0)
 
 
 func _move_projectiles(delta: float) -> void:

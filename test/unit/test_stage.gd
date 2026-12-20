@@ -662,6 +662,19 @@ func test_武器ごとの弾の数と貫通はステータスの分に足され�
 	assert_eq(stage.projectiles[0].pierce_left, 3)
 
 
+func test_弾の数と貫通の端数はその確率で1つ増える():
+	var stage := Stage.new([NO_CRIT, {"type": "flat", "stat": "projectile_count", "value": 0.25},
+		{"type": "flat", "stat": "pierce", "value": 1.5}], 1)
+	stage.spawning = false
+	for i in 400:
+		stage._fire(Stage.BASE_WEAPON, Vector2.RIGHT)
+
+	assert_between(stage.projectiles.size(), 460, 540)
+	var pierces := stage.projectiles.map(func(p: StageProjectile): return p.pierce_left)
+	assert_eq(pierces.count(1) + pierces.count(2), pierces.size())
+	assert_between(pierces.count(2) / float(pierces.size()), 0.4, 0.6)
+
+
 func test_射程の長い武器だけが遠くの敵を撃つ():
 	var stage := _armed_stage([_weapon(), _weapon({"range": 1.5})])
 	_target(stage, Vector2(400, 0))

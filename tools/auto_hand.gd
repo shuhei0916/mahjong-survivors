@@ -5,9 +5,11 @@ extends RefCounted
 ## 方針。fast: いちばん早い完成（完成後は火力が上がるときだけ替える）
 ## flush: 1種類と字牌だけにする（染め手） / triplets: 同じ牌3枚を集める（対々和）
 const GOALS: Array[String] = ["fast", "flush", "triplets"]
+## 1組の枚数
+const MELD_SIZE := 3
 
 
-## 次のウェーブへ持っていく牌を、武器の枠に並べた順で返す。完成していれば14枚、していなければ13枚。
+## 次のウェーブへ持っていく牌を、組から並べた順で返す。完成していれば14枚、していなければ13枚。
 static func choose(tiles: Array[int], goal: String) -> Array[int]:
 	var core := _core(tiles, goal)
 	var plan := _best_plan(core, goal != "triplets")
@@ -17,16 +19,16 @@ static func choose(tiles: Array[int], goal: String) -> Array[int]:
 	var loose: Array[int] = []
 	for tile in plan["partials"] + plan["singles"]:
 		loose.append(tile)
-	loose = loose.slice(0, TileHand.HAND_SIZE - melds.size() * TileHand.MELD_SIZE)
+	loose = loose.slice(0, TileHand.HAND_SIZE - melds.size() * MELD_SIZE)
 	# 空きがあれば、方針に合わない牌でも火力の足しになる組から入れる
 	var rest := _remove(tiles, core)
 	var filler := _best_plan(rest, true)
-	var room := TileHand.HAND_SIZE - melds.size() * TileHand.MELD_SIZE - loose.size()
+	var room := TileHand.HAND_SIZE - melds.size() * MELD_SIZE - loose.size()
 	var unused: Array[int] = []
 	for meld in filler["melds"]:
-		if room >= TileHand.MELD_SIZE:
+		if room >= MELD_SIZE:
 			melds.append(meld)
-			room -= TileHand.MELD_SIZE
+			room -= MELD_SIZE
 		else:
 			unused.append_array(meld)
 	for tile in filler["partials"] + filler["singles"]:
@@ -39,8 +41,8 @@ static func choose(tiles: Array[int], goal: String) -> Array[int]:
 ## 始めの武器の弾が、敵1体にすべて当たったときの1分あたりのダメージ（クリティカルは平均で含め、毒・貫通・射程・守りは含めない）。
 static func dpm(hand: TileHand) -> float:
 	var total := 0.0
-	for weapon in HandWeapons.list(hand, Weapon.START):
-		var stats := Stats.calculate(weapon["effects"])
+	var stats := Stats.calculate(HandBuffs.effects(hand))
+	for weapon in Weapon.equip(Weapon.START, ""):
 		var shots: float = stats["speed"] * 10.0 / Stage.ACTION_GAUGE * weapon["rate"] * (weapon["count"] + stats["projectile_count"] - 1.0)
 		var crit: float = 1.0 + minf(stats["crit_chance"] / 100.0, 1.0) * (stats["crit_damage"] / 100.0 - 1.0)
 		total += stats["attack"] * weapon["power"] * shots * crit
@@ -63,13 +65,13 @@ static func _core(tiles: Array[int], goal: String) -> Array[int]:
 ## complete: 完成した14枚（なければ空） / melds: 組 / partials: 組やペアになりかけの牌 / singles: 残り
 static func _best_plan(tiles: Array[int], allow_runs: bool) -> Dictionary:
 	var best := {"score": -INF, "complete": [] as Array[int], "melds": [], "partials": [], "singles": []}
-	MeldFinder.each_choice(tiles, TileHand.MELD_SLOTS, allow_runs, func(melds: Array, counts: Array[int]):
+	MeldFinder.each_choice(tiles, TileHand.MAX_MELDS, allow_runs, func(melds: Array, counts: Array[int]):
 		_evaluate(counts, melds, allow_runs, best))
 	return best
 
 
 static func _evaluate(counts: Array[int], melds: Array, allow_runs: bool, best: Dictionary) -> void:
-	if melds.size() == TileHand.MELD_SLOTS:
+	if melds.size() == TileHand.MAX_MELDS:
 		for tile in Tile.KINDS:
 			if counts[tile] >= 2:
 				var hand := TileHand.new()
@@ -97,7 +99,7 @@ static func _evaluate(counts: Array[int], melds: Array, allow_runs: bool, best: 
 					left[tile + gap] -= 1
 	# 組を最優先し、次に組になりかけの数、ペアの有無、同じ牌3枚の数の順に見る
 	var triplets := melds.filter(func(meld: Array): return meld[0] == meld[1]).size()
-	var useful := mini(partials.size(), TileHand.MELD_SLOTS - melds.size() + 1)
+	var useful := mini(partials.size(), TileHand.MAX_MELDS - melds.size() + 1)
 	var score := melds.size() * 100.0 + useful * 10.0 + mini(pairs, 1) * 5.0 + triplets
 	if score <= best["score"]:
 		return

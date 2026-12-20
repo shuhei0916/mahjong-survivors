@@ -130,7 +130,7 @@ func test_デバッグ表示の文章に湧き方と敵の内訳を出す():
 	assert_string_contains(text, "湧く数の倍率 ×%.2f" % Stage.count_multiplier(stage.number))
 
 
-func test_撃った武器の枠だけが光りすぐに消える():
+func test_撃った武器のバーだけが光りすぐに消える():
 	var weapon := Stage.BASE_WEAPON.duplicate()
 	weapon["slot"] = 2
 	stage.weapons = [weapon]
@@ -147,15 +147,17 @@ func test_撃った武器の枠だけが光りすぐに消える():
 	assert_eq(view.flash_of(2), 0.0)
 
 
-func test_手牌は画面の下の中央に出してアリーナと重ならない():
+func test_手牌と武器のバーは画面の下の中央に出してアリーナと重ならない():
 	view.size = Vector2(1152, 648)
 	view.hand = TileHand.new()
+	var tiles := range(TileHand.COMPLETE_SIZE).map(view.hand_tile_rect)
+	var bars := range(4).map(view.weapon_bar_rect)
 
-	var rects := range(TileHand.PAIR + 1).map(view.hand_slot_rect)
-
-	assert_almost_eq((rects[0].position.x + rects[-1].end.x) / 2.0, 576.0, 0.5, "左右の中央")
-	for i in rects.size():
-		assert_gt(rects[i].position.y, view.to_screen(Stage.ARENA_SIZE).y, "アリーナより下")
-		assert_lt(rects[i].end.y, 648.0)
-		if i > 0:
-			assert_gt(rects[i].position.x, rects[i - 1].end.x, "左から順に並ぶ")
+	for rects in [tiles, bars]:
+		assert_almost_eq((rects[0].position.x + rects[-1].end.x) / 2.0, 576.0, 0.5, "左右の中央")
+		for i in rects.size():
+			assert_gt(rects[i].position.y, view.to_screen(Stage.ARENA_SIZE).y, "アリーナより下")
+			assert_lt(rects[i].end.y, 648.0)
+			if i > 0:
+				assert_gte(rects[i].position.x, rects[i - 1].end.x, "左から順に並ぶ")
+	assert_gt(bars[0].position.y, tiles[0].end.y, "バーは手牌の下")

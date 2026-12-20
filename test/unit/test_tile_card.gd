@@ -16,13 +16,13 @@ func _show(text: String, kind := "") -> void:
 func test_名前と職業と効果とボーナスを出す():
 	_show("4m")
 
-	assert_eq(card.lines(), ["4萬", "ウォリアー", "攻撃力 +10%", "順子ボーナス： +30%", "刻子ボーナス： +50%"])
+	assert_eq(card.lines(), ["4萬", "ウォリアー", "攻撃力 +3%", "順子ボーナス： +9%", "刻子ボーナス： +15%"])
 
 
 func test_字牌には順子ボーナスを出さない():
 	_show("1z")
 
-	assert_eq(card.lines(), ["東", "風牌", "素早さ +10%", "刻子ボーナス： +50%"])
+	assert_eq(card.lines(), ["東", "風牌", "素早さ +3%", "刻子ボーナス： +15%"])
 
 
 func test_余計な説明は付けない():
@@ -50,5 +50,5 @@ func test_出し直すと前の牌の内容は残らない():
 
 func test_どの牌の効果にもアイコンがある():
 	for tile in Tile.KINDS:
-		var path := Stats.effect_icon_path(HandWeapons.tile_effect(tile))
+		var path := Stats.effect_icon_path(HandBuffs.tile_effect(tile))
 		assert_true(ResourceLoader.exists(path), path)

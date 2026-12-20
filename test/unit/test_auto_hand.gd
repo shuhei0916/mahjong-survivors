@@ -11,7 +11,7 @@ func _choose(text: String, goal: String) -> TileHand:
 
 
 func _meld_count(hand: TileHand) -> int:
-	return range(TileHand.MELD_SLOTS).filter(func(i: int): return MeldFinder.kind_of(hand.slot_tiles(i)) != "").size()
+	return hand.melds().size()
 
 
 func _yaku(hand: TileHand) -> Array:
@@ -66,5 +66,7 @@ func test_対々の方針は連番より同じ牌を残す():
 func test_理論DPMは武器の合計():
 	var hand := TileHand.new()
 	hand.deal(Tile.parse("123m456m789m123s1z"))
-	# Fist 4つ。威力0.4 × 毎秒1.28回 × クリティカルの平均1.025 に、456萬の攻撃力と123索の素早さが付く
-	assert_almost_eq(AutoHand.dpm(hand), (10.0 + 19.0 + 10.0 + 17.2) * 0.4 * 1.28 * 1.025 * 60.0, 0.1)
+	# Fist 4つ。威力0.4 × 毎秒1.28回 × クリティカルの平均1.025 に、456萬の攻撃力と123索の素早さ・東の素早さが付く
+	var attack: float = 10.0 * (1.0 + 0.03 * 9.0)
+	var speed := 1.0 + 0.025 * 9.0 + 0.03
+	assert_almost_eq(AutoHand.dpm(hand), 4.0 * attack * speed * 0.4 * 1.28 * 1.025 * 60.0, 0.1)

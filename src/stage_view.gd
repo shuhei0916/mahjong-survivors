@@ -45,11 +45,12 @@ const COLOR_CRIT := Color("ffd23f")
 const DROP_HEIGHT := 34.0
 ## 左上の HP・EXP バーの大きさ
 const BAR_SIZE := Vector2(260, 26)
-## 下の中央に出す手牌の、牌の大きさ・枠の間隔・画面の下に空ける高さ（溜まりのバーを含む）
+## 下の中央に出す手牌の、牌の大きさ・武器のバーの間隔と高さ・画面の下に空ける高さ（バーを含む）
 const HAND_TILE := Vector2(33, 44)
-const HAND_SLOT_GAP := 10.0
+const WEAPON_BAR_GAP := 10.0
+const WEAPON_BAR_HEIGHT := 6.0
 const HAND_AREA_HEIGHT := 66.0
-## 武器を撃ったときに枠と銃口が光る秒数
+## 武器を撃ったときにバーと銃口が光る秒数
 const FLASH_TIME := 0.25
 ## ダメージの数値が浮いている秒数と、その間に上がる高さ
 const DAMAGE_NUMBER_LIFETIME := 0.7
@@ -157,7 +158,7 @@ func _update_flashes(delta: float) -> void:
 		_flashes.append({"slot": shot["weapon"]["slot"], "suit": shot["weapon"]["suit"], "direction": shot["direction"], "age": 0.0})
 
 
-## 手牌の枠の光の強さ。撃った瞬間が1で、FLASH_TIME 秒で0になる。
+## 武器のバーの光の強さ。撃った瞬間が1で、FLASH_TIME 秒で0になる。
 func flash_of(slot: int) -> float:
 	var strength := 0.0
 	for flash in _flashes:
@@ -228,13 +229,18 @@ func _arena_area() -> Rect2:
 	return area
 
 
-## 手牌の枠（武器の枠4つとペアの枠）を描く場所。
-func hand_slot_rect(slot: int) -> Rect2:
-	var pair_start := (HAND_TILE.x * TileHand.MELD_SIZE + HAND_SLOT_GAP) * TileHand.MELD_SLOTS
-	var total := pair_start + HAND_TILE.x * 2
-	var tiles := 2 if slot == TileHand.PAIR else TileHand.MELD_SIZE
-	var x := (size.x - total) / 2.0 + (HAND_TILE.x * TileHand.MELD_SIZE + HAND_SLOT_GAP) * slot
-	return Rect2(x, size.y - HAND_AREA_HEIGHT + 6.0, HAND_TILE.x * tiles, HAND_TILE.y)
+## 手牌の index 番目の牌を描く場所。完成した14枚が中央に来る幅で並べる。
+func hand_tile_rect(index: int) -> Rect2:
+	var left := (size.x - HAND_TILE.x * TileHand.COMPLETE_SIZE) / 2.0
+	return Rect2(Vector2(left + HAND_TILE.x * index, size.y - HAND_AREA_HEIGHT + 6.0), HAND_TILE)
+
+
+## 武器の溜まり具合のバーを描く場所。手牌のすぐ下に、手牌の幅で並べる。
+func weapon_bar_rect(index: int) -> Rect2:
+	var count := Weapon.START.size()
+	var first := hand_tile_rect(0)
+	var width := (HAND_TILE.x * TileHand.COMPLETE_SIZE - WEAPON_BAR_GAP * (count - 1)) / count
+	return Rect2(first.position.x + (width + WEAPON_BAR_GAP) * index, first.end.y + 5.0, width, WEAPON_BAR_HEIGHT)
 
 
 func _view_scale() -> float:
@@ -349,28 +355,23 @@ func _draw_muzzles(center: Vector2, view_scale: float) -> void:
 		draw_arc(center, (Stage.PLAYER_RADIUS + 14.0 - 8.0 * strength) * view_scale, angle - 0.6, angle + 0.6, 12, color, 5.0 * view_scale)
 
 
-## 下の中央に、武器の枠4つとペアの枠を並べる。武器の下のバーは次に撃つまでの溜まり具合で、撃つと枠が光って跳ねる。
+## 下の中央に手牌を並べる。その下のバーは武器ごとに次に撃つまでの溜まり具合で、撃つと光る。
 func _draw_hand() -> void:
-	var charges := {}
-	var suits := {}
+	draw_rect(hand_tile_rect(0).merge(hand_tile_rect(TileHand.COMPLETE_SIZE - 1)).grow(3.0), COLOR_BAR_BACK)
+	for i in hand.tiles.size():
+		if hand.tiles[i] != TileHand.NONE:
+			TileFace.draw(self, hand_tile_rect(i).grow(-1.5), hand.tiles[i])
 	for i in stage.weapons.size():
-		charges[stage.weapons[i]["slot"]] = stage.weapon_charge(i)
-		suits[stage.weapons[i]["slot"]] = stage.weapons[i]["suit"]
-	for slot in TileHand.PAIR + 1:
+		var slot: int = stage.weapons[i]["slot"]
+		if slot < 0:
+			continue
+		var bar := weapon_bar_rect(slot)
+		var color: Color = PROJECTILE_COLORS[stage.weapons[i]["suit"]]
 		var flash := flash_of(slot)
-		var row := hand_slot_rect(slot)
-		draw_rect(row.grow(3.0), COLOR_BAR_BACK)
-		if charges.has(slot):
-			var color: Color = PROJECTILE_COLORS[suits[slot]]
-			if flash > 0.0:
-				draw_rect(row.grow(3.0 + 4.0 * flash), Color(color, flash))
-			var bar := Rect2(row.position + Vector2(0, row.size.y + 5.0), Vector2(row.size.x, 5.0))
-			draw_rect(bar.grow(1.0), COLOR_OUTLINE)
-			draw_rect(Rect2(bar.position, Vector2(bar.size.x * charges[slot], bar.size.y)), color)
-		var tiles := hand.slot_tiles(slot)
-		for i in tiles.size():
-			var tile_rect := Rect2(row.position + Vector2(HAND_TILE.x * i, -5.0 * flash), HAND_TILE).grow(-1.5)
-			TileFace.draw(self, tile_rect, tiles[i])
+		if flash > 0.0:
+			draw_rect(bar.grow(1.0 + 3.0 * flash), Color(color, flash))
+		draw_rect(bar.grow(1.0), COLOR_OUTLINE)
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * stage.weapon_charge(i), bar.size.y)), color)
 
 
 ## 白目と黒目。黒目は looking の向きに寄せる。
@@ -471,7 +472,7 @@ func _draw_damage_numbers() -> void:
 func _draw_hud() -> void:
 	var top_left := Vector2(20, 16)
 	_draw_big_bar(top_left, stage.player_hp / stage.player_max_hp, COLOR_HP,
-		"%d / %d" % [ceili(stage.player_hp), roundi(stage.player_max_hp)], HORIZONTAL_ALIGNMENT_CENTER)
+		"%d / %d" % [ceili(stage.player_hp), ceili(stage.player_max_hp)], HORIZONTAL_ALIGNMENT_CENTER)
 	var preview := level.preview(stage.exp)
 	_draw_big_bar(top_left + Vector2(0, BAR_SIZE.y + 8), preview["ratio"], COLOR_EXP,
 		"LV.%d" % preview["level"], HORIZONTAL_ALIGNMENT_RIGHT)

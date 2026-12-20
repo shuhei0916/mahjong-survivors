@@ -104,15 +104,15 @@ func test_投射物の数と貫通を持ち基礎値は1と0():
 	assert_eq(stats.get("pierce"), 0.0)
 
 
-func test_投射物の数と貫通は小数点以下を切り捨てる():
+func test_投射物の数と貫通は小数点以下も残す():
 	var stats := Stats.calculate([
 		{"type": "increased", "stat": "projectile_count", "value": 80},
 		{"type": "flat", "stat": "pierce", "value": 1},
 		{"type": "more", "stat": "pierce", "value": 50},
 	])
 
-	assert_eq(stats["projectile_count"], 1.0)
-	assert_eq(stats["pierce"], 1.0)
+	assert_almost_eq(stats["projectile_count"], 1.8, 0.001)
+	assert_almost_eq(stats["pierce"], 1.5, 0.001)
 
 
 func test_回避率は計算の時点で上限60に収まる():

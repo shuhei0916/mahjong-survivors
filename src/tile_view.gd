@@ -6,10 +6,16 @@ signal clicked
 
 const TILE_SIZE := Vector2(42, 57)
 const COLOR_HOVER := Color("f2c14e")
+## 組の印の太さと、牌との間隔
+const MARK_HEIGHT := 4.0
+const MARK_GAP := 2.0
+const NO_MARK := Color.TRANSPARENT
 const COLOR_EMPTY := Color("4a4e59")
 
 ## 牌の番号。空いた場所なら TileHand.NONE
 var tile: int
+## 牌の下に引く、組の印の色。NO_MARK なら出さない
+var mark := NO_MARK
 var _hovered := false
 var _pressed := false
 
@@ -52,5 +58,7 @@ func _draw() -> void:
 		draw_rect(face.grow(-1.0), COLOR_EMPTY, false, 2.0)
 	else:
 		TileFace.draw(self, face, tile)
+	if mark != NO_MARK:
+		draw_rect(Rect2(0, TILE_SIZE.y + MARK_GAP, TILE_SIZE.x, MARK_HEIGHT), mark)
 	if _hovered:
 		draw_rect(Rect2(Vector2.ZERO, TILE_SIZE), COLOR_HOVER, false, 3.0)
