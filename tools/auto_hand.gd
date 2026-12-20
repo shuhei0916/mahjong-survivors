@@ -63,28 +63,9 @@ static func _core(tiles: Array[int], goal: String) -> Array[int]:
 ## complete: 完成した14枚（なければ空） / melds: 組 / partials: 組やペアになりかけの牌 / singles: 残り
 static func _best_plan(tiles: Array[int], allow_runs: bool) -> Dictionary:
 	var best := {"score": -INF, "complete": [] as Array[int], "melds": [], "partials": [], "singles": []}
-	_search(Tile.counts(tiles), 0, [], allow_runs, best)
+	MeldFinder.each_choice(tiles, TileHand.MELD_SLOTS, allow_runs, func(melds: Array, counts: Array[int]):
+		_evaluate(counts, melds, allow_runs, best))
 	return best
-
-
-static func _search(counts: Array[int], from: int, melds: Array, allow_runs: bool, best: Dictionary) -> void:
-	_evaluate(counts, melds, allow_runs, best)
-	if melds.size() == TileHand.MELD_SLOTS:
-		return
-	for tile in range(from, Tile.KINDS):
-		if counts[tile] == 0:
-			continue
-		var options := []
-		if counts[tile] >= 3:
-			options.append([tile, tile, tile])
-		if allow_runs and Tile.can_start_run(tile) and counts[tile + 1] > 0 and counts[tile + 2] > 0:
-			options.append([tile, tile + 1, tile + 2])
-		for meld in options:
-			for used in meld:
-				counts[used] -= 1
-			_search(counts, tile, melds + [meld], allow_runs, best)
-			for used in meld:
-				counts[used] += 1
 
 
 static func _evaluate(counts: Array[int], melds: Array, allow_runs: bool, best: Dictionary) -> void:

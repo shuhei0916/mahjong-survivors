@@ -22,6 +22,7 @@
   - 字牌や役に、Brotato のアイテムのような固有の効果を持たせるか（`docs/reference/brotato_items.md`）
   - 職業らしい効果（メイジの燃焼、ウォリアーのノックバックなど）
   - 三色同順（3職の混成）と一気通貫（1職をひと通り）の役
+  - 職業の分け方（PoE2 の能力値を参考にした案: `docs/reference/poe2_attributes.md`）
 - 武器の候補は `docs/reference/brotato_weapons.md`
 
 ### ドラ: その局だけ有効なボーナス牌

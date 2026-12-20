@@ -143,3 +143,74 @@ func test_武器4つとペアが揃うと完成():
 	assert_false(hand.is_complete(), "連番の順に並んでいない")
 	hand.deal(Tile.parse("123m456p777s555z22m"))
 	assert_true(hand.is_complete())
+
+
+## 整理した手牌を、並んだ順の表記にする（空きは除く）
+func _sorted_labels(text: String) -> String:
+	var hand := TileHand.new()
+	hand.deal(Tile.parse(text.replace(" ", "")))
+	hand.sort()
+	return _labels(hand)
+
+
+func _labels(hand: TileHand) -> String:
+	return " ".join(hand.tiles.filter(func(t: int): return t != TileHand.NONE).map(Tile.label))
+
+
+func _expected(text: String) -> String:
+	return " ".join(Tile.parse(text.replace(" ", "")).map(Tile.label))
+
+
+func test_整理すると組を左の枠から詰め残りを順に並べる():
+	assert_eq(_sorted_labels("6m1z4m1m9p2m5s1m3m5m2s7z4p"), _expected("123m 456m 1m 49p 25s 17z"))
+
+
+func test_整理は組の数が多くなる組み方を選ぶ():
+	# 222m を刻子にすると、残りの 13344m からは組ができない
+	assert_eq(_sorted_labels("12223344m19p12z"), _expected("123m 234m 24m 19p 12z"))
+
+
+func test_整理は組の数が同じなら刻子を優先する():
+	assert_eq(_sorted_labels("123123123m19p12z"), _expected("111m 222m 333m 19p 12z"))
+
+
+func test_整理は完成できるなら刻子より完成を優先する():
+	# 111m を刻子にすると 23m が余り、ペアができない
+	var hand := TileHand.new()
+	hand.deal(Tile.parse("11123m456p789s234s"))
+	hand.sort()
+	assert_true(hand.is_complete())
+
+
+func test_13枚を超えた分も失わず右に並べる():
+	var text := "123m456p789s111z22z5m9p3s"
+	var hand := TileHand.new()
+	hand.deal(Tile.parse(text))
+	hand.sort()
+
+	assert_eq(hand.slot_tiles(TileHand.PAIR), Tile.parse("22z"))
+	assert_eq(hand.tiles.slice(14), Tile.parse("5m9p3s"))
+	assert_eq(Tile.counts(hand.tiles), Tile.counts(Tile.parse(text)))
+
+
+func test_整理は空いた所を右に寄せ場の牌には触らない():
+	var hand := TileHand.new()
+	hand.deal(Tile.parse("123m456p789s1234z"))
+	hand.gain(Tile.parse("55m"))
+	hand.discard(0)
+	var pool: Array[int] = hand.pool.duplicate()
+
+	hand.sort()
+
+	assert_eq(hand.tiles.size(), TileHand.HAND_SIZE)
+	assert_eq(hand.tiles[-1], TileHand.NONE)
+	assert_eq(hand.count(), 12)
+	assert_eq(hand.pool, pool)
+
+
+func test_整理で何も変わらなければfalseを返す():
+	var hand := TileHand.new()
+	hand.deal(Tile.parse("1z123m456p789s234z"))
+
+	assert_true(hand.sort())
+	assert_false(hand.sort())

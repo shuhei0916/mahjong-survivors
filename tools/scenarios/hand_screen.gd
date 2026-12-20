@@ -53,6 +53,8 @@ func _position(scene: Node, point: String) -> Vector2:
 	var control: Control
 	if point == "go":
 		control = scene._start_button
+	elif point == "sort":
+		control = view.sort_button
 	elif point == "p":
 		control = view._pool.get_parent()
 	else:

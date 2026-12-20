@@ -86,6 +86,38 @@ func swap(area: Area, index: int, to: int) -> bool:
 	return true
 
 
+## 手牌を並べ直す。組を左の枠から詰め、残りを種類と数字の順に並べる。並びが変わったら true。
+## 組の数、完成するか（4組のときにペアも取れるか）、刻子の数の順に優先する。
+func sort() -> bool:
+	var held := tiles.filter(func(tile: int): return tile != NONE)
+	var best := {"score": -1, "melds": [], "pair": NONE}
+	MeldFinder.each_choice(held, MELD_SLOTS, true, func(melds: Array, counts: Array[int]):
+		var pair := NONE
+		if melds.size() == MELD_SLOTS:
+			pair = range(Tile.KINDS).reduce(func(found: int, tile: int): return tile if found == NONE and counts[tile] >= 2 else found, NONE)
+		var triplets := melds.filter(func(meld: Array): return meld[0] == meld[1]).size()
+		var score := melds.size() * 100 + (10 if pair != NONE else 0) + triplets
+		if score > best["score"]:
+			best["score"] = score
+			best["melds"] = melds
+			best["pair"] = pair)
+	var sorted: Array[int] = []
+	for meld in best["melds"]:
+		sorted.append_array(meld)
+	if best["pair"] != NONE:
+		sorted.append_array([best["pair"], best["pair"]])
+	var rest := held.duplicate()
+	for tile in sorted:
+		rest.erase(tile)
+	rest.sort()
+	sorted.append_array(rest)
+	while sorted.size() < HAND_SIZE:
+		sorted.append(NONE)
+	var changed := sorted != tiles
+	tiles = sorted
+	return changed
+
+
 ## 次のウェーブへ進める枚数か。13枚か、14枚で完成しているとき。
 func is_ready() -> bool:
 	return count() == HAND_SIZE or is_complete()

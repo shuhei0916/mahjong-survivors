@@ -179,3 +179,22 @@ func test_枠ごとに持っている武器の名前を出す():
 	var loadout: Array[String] = ["fist", "", "", ""]
 	view.show_hand(hand, loadout)
 	assert_eq(range(4).map(view.weapon_text), ["Fist", "武器なし", "武器なし", "武器なし"])
+
+
+func test_整理ボタンで手牌だけが組ごとに並ぶ():
+	_show("6m1z4m1m9p2m5s1m3m5m2s7z4p", "3s")
+
+	view.sort_button.pressed.emit()
+
+	assert_eq(_shown(HAND).slice(0, 6), Tile.parse("123456m"))
+	assert_eq(_shown(POOL), Tile.parse("3s"))
+	assert_signal_emit_count(view, "changed", 1)
+
+
+func test_整理しても変わらないときは何も知らせない():
+	_show("123m456p789s1234z")
+
+	view.sort_button.pressed.emit()
+
+	assert_signal_not_emitted(view, "changed")
+	assert_signal_not_emitted(view, "denied")

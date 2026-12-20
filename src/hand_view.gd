@@ -26,6 +26,9 @@ const BONUS_HEIGHT := 66.0
 ## 次へ進むボタンの幅
 const SIDE_WIDTH := 170.0
 
+## 手牌を組ごとに並べ直すボタン
+var sort_button := Button.new()
+
 var _hand: TileHand
 ## 枠ごとに持っている武器（Weapon.LIST の番号）
 var _loadout: Array[String] = Weapon.START
@@ -44,9 +47,9 @@ var _extra_column: Control
 var _extra_row: HBoxContainer
 ## カーソルを重ねた牌のカード
 var _tip := TileCard.new()
-## 役・警告・次へ進むボタンの段
+## 役・警告・右側のボタンの段
 var _middle: Control
-## 次へ進むボタンを置く場所
+## 整理と、次へ進むボタンを置く場所
 var _side := VBoxContainer.new()
 
 
@@ -118,6 +121,9 @@ func _make_middle() -> Control:
 	_error.add_theme_font_size_override("font_size", 20)
 	_error.add_theme_color_override("font_color", COLOR_ERROR)
 	_side.custom_minimum_size.x = SIDE_WIDTH
+	sort_button.text = "整理"
+	sort_button.pressed.connect(_sort)
+	_side.add_child(sort_button)
 	middle.add_child(_side)
 	return middle
 
@@ -219,6 +225,12 @@ func drop(area: TileHand.Area, index: int, to_area: TileHand.Area, to_index := -
 			_finish_move(_hand.swap(area, index, to_index))
 	elif not from_hand:
 		click(area, index)
+
+
+## 並びが変わらないときは、動かせなかったわけではないので何も知らせない。
+func _sort() -> void:
+	if _hand.sort():
+		_finish_move(true)
 
 
 func _finish_move(moved: bool) -> void:
