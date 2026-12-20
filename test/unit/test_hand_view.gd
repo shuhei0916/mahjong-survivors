@@ -96,13 +96,13 @@ func test_手牌の下に13枚のバフの合計を出す():
 
 
 func test_組になった牌に組ごとの色の印を付ける():
-	_show("6m1z4m5m7s7s2p7s")
+	_show("456m1z777s2p")
 
 	var marks := view.views(HAND).slice(0, 8).map(func(v: TileView): return v.mark)
 	var run: Color = HandView.GROUP_COLORS[0]
 	var triplet: Color = HandView.GROUP_COLORS[1]
 	var none := TileView.NO_MARK
-	assert_eq(marks, [run, none, run, run, triplet, triplet, none, triplet])
+	assert_eq(marks, [run, run, run, none, triplet, triplet, triplet, none])
 
 
 func test_完成したときだけ役と倍率を出す():
@@ -116,7 +116,7 @@ func test_完成したときだけ役と倍率を出す():
 
 func test_枚数の警告は次へ進めなかったときだけ出て牌を動かすと消える():
 	_show("124m456p789s555z1m", "39m")
-	view.click(POOL, 0)
+	view.click(POOL, 1)
 	assert_eq(view.error_text(), "")
 
 	view.show_error()
@@ -181,6 +181,18 @@ func test_持っている武器の名前を出す():
 	var loadout: Array[String] = ["fist", "", "", ""]
 	view.show_hand(hand, loadout)
 	assert_false(view.weapon_text().contains("×"))
+
+
+func test_整理すれば完成する14枚なら警告でそう伝える():
+	_show("1m23m456p789s555z11m")
+	hand.swap(HAND, 0, 5)
+	view.show_hand(hand)
+
+	view.show_error()
+	assert_string_contains(view.error_text(), "整理すると完成")
+
+	view.sort_button.pressed.emit()
+	assert_true(hand.is_ready())
 
 
 func test_整理ボタンで手牌だけが組ごとに並ぶ():

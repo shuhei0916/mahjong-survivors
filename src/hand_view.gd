@@ -2,7 +2,7 @@ class_name HandView
 extends VBoxContainer
 ## 戦闘の合間の画面。上に場の牌（拾った牌と捨てた牌）、下の中央に手牌を並べる。
 ## 場の牌をクリックすると手牌に入り、手牌の牌をクリックすると場に捨てる。ドラッグで重ねると入れ替わる。
-## 組になった牌には、離れていても分かるよう組ごとの色の印を付ける。手牌の上に持っている武器、下に13枚のバフの合計を出す。牌にカーソルを重ねるとカード（TileCard）が出る。
+## 隣り合って組になった牌には、組ごとの色の印を付ける。手牌の上に持っている武器、下に13枚のバフの合計を出す。牌にカーソルを重ねるとカード（TileCard）が出る。
 
 ## 牌を動かした
 signal changed
@@ -185,6 +185,9 @@ func error_text() -> String:
 
 ## 手牌の枚数が合わず、次へ進めないことを知らせる。牌を動かすと消える。
 func show_error() -> void:
+	if _hand.can_complete():
+		_error.text = "整理すると完成します"
+		return
 	_error.text = "手牌を%d枚にしてください（今は%d枚）" % [TileHand.HAND_SIZE, _hand.count()]
 
 

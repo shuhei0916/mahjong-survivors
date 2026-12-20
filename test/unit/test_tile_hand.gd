@@ -131,15 +131,21 @@ func test_次へ進むと場の牌がなくなり手牌は残る():
 	assert_eq(hand.tiles, Tile.parse(DEALT))
 
 
-func test_4組とペアが揃うと並び順に関係なく完成():
+func test_4組とペアがそれぞれ隣り合って揃うと完成():
 	hand.deal(Tile.parse("123m456p777s555z2m"))
 	assert_false(hand.is_complete(), "あと1枚足りない")
+	assert_false(hand.can_complete())
 	hand.deal(Tile.parse("123m456p777s555z23m"))
 	assert_false(hand.is_complete(), "ペアでない")
 	hand.deal(Tile.parse("123m456p777s555z22m"))
 	assert_true(hand.is_complete())
 	hand.deal(Tile.parse("2m5z4p1m7s5z2m6p7s3m5z2m7s5p"))
-	assert_true(hand.is_complete(), "ばらばらの順")
+	assert_false(hand.is_complete(), "ばらばらの順")
+	assert_true(hand.can_complete(), "整理すれば完成する")
+	hand.sort()
+	assert_true(hand.is_complete(), "整理した後")
+	hand.deal(Tile.parse("2m123m456p777s555z2m"))
+	assert_false(hand.is_complete(), "ペアが離れている")
 
 
 ## 牌ごとの、属する組の番号
@@ -148,15 +154,26 @@ func _group_ids(text: String) -> Array[int]:
 	return hand.group_ids()
 
 
-func test_離れた牌でも組を見つける():
-	assert_eq(_group_ids("6m1z4m7s7s5m7s").slice(0, 7), [0, -1, 0, 1, 1, 0, 1])
-	assert_eq(hand.kind_at(0), "run")
-	assert_eq(hand.kind_at(3), "triplet")
-	assert_eq(hand.kind_at(1), "")
+func test_左から小さい順に隣り合った牌だけが組になる():
+	assert_eq(_group_ids("1z456m777s2p").slice(0, 8), [-1, 0, 0, 0, 1, 1, 1, -1])
+	assert_eq(hand.kind_at(1), "run")
+	assert_eq(hand.kind_at(4), "triplet")
+	assert_eq(hand.kind_at(0), "")
+	for text in ["45m1z6m", "546m", "654m", "77s1z7s", "3445m"]:
+		_group_ids(text)
+		assert_eq(hand.melds(), [], text)
 
 
-func test_4枚の形からは組を1つだけ作り1枚余る():
-	assert_eq(_group_ids("3445m").slice(0, 4), [0, 0, -1, 0])
+func test_空いた所をはさむと組にならない():
+	hand.deal(Tile.parse("4m9p56m"))
+	hand.discard(1)
+	assert_eq(hand.melds(), [])
+
+
+func test_隣り合った牌の区切り方は組の数が多いほうを選ぶ():
+	assert_eq(_group_ids("3456789m").count(TileHand.NONE), 13 - 6)
+	assert_eq(_group_ids("44456m789p").slice(0, 8), [0, 0, 0, -1, -1, 1, 1, 1], "数が同じなら刻子")
+	assert_eq(_group_ids("444456m").slice(0, 6), [0, 0, 0, 1, 1, 1])
 
 
 func test_空いた所はどの組でもない():
@@ -171,10 +188,10 @@ func test_完成したときだけペアも見分ける():
 
 
 func test_牌を動かすと組を見つけ直す():
-	_group_ids("124m1z")
+	_group_ids("12m11z")
 	hand.gain(Tile.parse("3m"))
 	assert_eq(hand.melds(), [])
-	hand.swap(TileHand.Area.POOL, 0, 3)
+	hand.swap(TileHand.Area.POOL, 0, 2)
 	assert_eq(hand.melds().size(), 1)
 
 

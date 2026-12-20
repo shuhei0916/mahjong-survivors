@@ -58,14 +58,12 @@ func test_順子で3倍刻子で5倍になる():
 	assert_almost_eq(_stats("555m")["attack"], 10.0 * (1.0 + _amount("5m") * 15.0 / 100.0), 0.001)
 
 
-func test_組の牌は離れて置いてあっても組のボーナスが付く():
-	assert_eq(HandBuffs.effects(_hand("6m 1z 4m 9p 5m")), HandBuffs.effects(_hand("456m 9p 1z")))
-	assert_almost_eq(_stats("6m 1z 4m 9p 5m")["attack"], _stats("456m")["attack"], 0.001)
+func test_離れて置いた牌には組のボーナスが付かない():
+	assert_almost_eq(_stats("45m 1z 6m")["attack"], 10.0 * (1.0 + _amount("4m") * 3.0 / 100.0), 0.001)
 
 
 func test_4枚持ちは順子のボーナスと余った1枚のバフになる():
-	# 3445m = 345m（HP と攻撃力2枚）＋ 4m
-	var stats := _stats("3445m")
+	var stats := _stats("345m 4m")
 	assert_almost_eq(stats["hp"], 100.0 + _amount("3m") * 3.0, 0.001)
 	assert_almost_eq(stats["attack"], 10.0 * (1.0 + _amount("4m") * 7.0 / 100.0), 0.001)
 
