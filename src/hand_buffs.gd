@@ -1,8 +1,8 @@
 class_name HandBuffs
 extends RefCounted
 ## 手牌の牌を、プレイヤーとすべての武器に効くバフ（Stats の効果）にする。
-## 牌は1枚につき1つの弱いバフを持つ。組になった牌はバフが数倍になり、
-## 手牌が完成していれば、全部の牌のバフを役の倍率でさらに増やす。
+## 牌は1枚につき1つの弱いバフを持つ。組ができると、組ごとに1つのセットボーナスが足される。
+## 手牌が完成していれば、すべてのバフを役の倍率でさらに増やす。
 
 ## 数牌の種類 -> 職業の名前
 const CLASS_LABELS := {"m": "ウォリアー", "p": "メイジ", "s": "ハンター"}
@@ -38,8 +38,9 @@ const HONOR_EFFECTS := [
 ]
 ## 風牌（東南西北）の数
 const WINDS := 4
-## 組の種類（MeldFinder.kind_of）-> バフに掛かる倍率。"" は組になっていないとき
-const BONUSES := {"": 1.0, "run": 3.0, "triplet": 5.0}
+## 組の種類（MeldFinder.kind_of）-> セットボーナスが、真ん中の牌のバフの何倍か。
+## 3枚の分と合わせて、順子は牌3枚の3倍、刻子は5倍の強さになる
+const SET_BONUSES := {"run": 6.0, "triplet": 12.0}
 
 
 ## 牌1枚のバフ。
@@ -56,27 +57,40 @@ static func class_label(tile: int) -> String:
 	return CLASS_LABELS[Tile.suit(tile)]
 
 
-## 手牌全体のバフ。牌ごとに組と役の倍率を掛け、同じステータスのものは1つにまとめる。牌の番号の順に並ぶ。
+## 手牌全体のバフ。牌1枚ずつのバフとセットボーナスを足して役の倍率を掛け、同じステータスのものは1つにまとめる。
+## 牌の番号の順に並ぶので、手牌の並べ方では順番が変わらない。
 static func effects(hand: TileHand) -> Array[Dictionary]:
-	var multiplier := Yaku.multiplier(hand)
-	var ids := hand.group_ids()
-	var order := range(hand.tiles.size()).filter(func(i: int): return hand.tiles[i] != TileHand.NONE)
-	order.sort_custom(func(a: int, b: int): return hand.tiles[a] < hand.tiles[b])
+	var parts: Array[Dictionary] = []
+	var held := hand.tiles.filter(func(tile: int): return tile != TileHand.NONE)
+	held.sort()
+	for tile: int in held:
+		parts.append(tile_effect(tile))
+	var melds := hand.melds()
+	melds.sort_custom(func(a: Array[int], b: Array[int]): return a[1] < b[1])
+	for meld: Array[int] in melds:
+		parts.append(set_bonus(meld))
 	var merged := {}
-	for i: int in order:
-		var effect := tile_effect(hand.tiles[i])
-		var amount := _amount_key(effect)
-		var is_meld := ids[i] != TileHand.NONE and ids[i] != TileHand.PAIR
-		var ratio: float = BONUSES[MeldFinder.kind_of(hand.melds()[ids[i]]) if is_meld else ""] * multiplier
+	for effect in parts:
 		var key: String = effect.get("stat", effect.get("apply"))
-		if not merged.has(key):
+		if merged.has(key):
+			merged[key][_amount_key(effect)] += effect[_amount_key(effect)]
+		else:
 			merged[key] = effect.duplicate()
-			merged[key][amount] = 0.0
-		merged[key][amount] += effect[amount] * ratio
+	var multiplier := Yaku.multiplier(hand)
 	var result: Array[Dictionary] = []
 	for effect: Dictionary in merged.values():
-		result.append(scaled(effect, 1.0))
+		result.append(scaled(effect, multiplier))
 	return result
+
+
+## 組（左から小さい順の3枚）のセットボーナス。真ん中の牌のバフを強くしたもの。
+static func set_bonus(meld: Array[int]) -> Dictionary:
+	return scaled(tile_effect(meld[1]), SET_BONUSES[MeldFinder.kind_of(meld)])
+
+
+## 牌が組の真ん中に入ったときのセットボーナス。
+static func set_bonus_of(tile: int, kind: String) -> Dictionary:
+	return scaled(tile_effect(tile), SET_BONUSES[kind])
 
 
 ## 強さを ratio 倍にした効果。表示や切り捨てで1小さくならないよう、計算の誤差を丸める。

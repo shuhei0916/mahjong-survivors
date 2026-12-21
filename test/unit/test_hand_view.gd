@@ -105,7 +105,14 @@ func test_組になった牌に組ごとの色の印を付ける():
 	assert_eq(marks, [run, run, run, none, triplet, triplet, triplet, none])
 
 
-func test_完成したときだけ役と倍率を出す():
+func test_組の真ん中の牌の下にセットボーナスを出す():
+	_show("456m1z777s2p")
+
+	var captions := view.views(HAND).slice(0, 8).map(func(v: TileView): return v.caption)
+	assert_eq(captions, ["", "攻撃力 +18%", "", "", "", "クリダメ +96%", "", ""])
+
+
+func test_完成すると枠の下のバフに():
 	_show("123m456m789m111m2m")
 	assert_eq(view.summary_text(), "")
 
@@ -131,17 +138,17 @@ func test_牌に重ねるとその牌とできている組のカードを出す(
 
 	view.views(HAND)[0].mouse_entered.emit()
 	assert_eq(view._tip.lines()[0], "4萬")
-	assert_eq(view._tip.bonus_color("run"), TileCard.COLOR_VALUE)
+	assert_eq(view._tip.lines()[-1], "順子ボーナス： 攻撃力 +18%")
 
 	view.views(HAND)[3].mouse_entered.emit()
-	assert_eq(view._tip.bonus_color("triplet"), TileCard.COLOR_VALUE)
+	assert_eq(view._tip.bonus_color(), TileCard.COLOR_VALUE)
 
 	view.views(HAND)[6].mouse_entered.emit()
-	assert_eq(view._tip.bonus_color("run"), TileCard.COLOR_OFF)
+	assert_eq(view._tip.bonus_color(), TileCard.COLOR_OFF)
 
 	view.views(POOL)[0].mouse_entered.emit()
 	assert_eq(view._tip.lines()[0], "3索")
-	assert_eq(view._tip.bonus_color("run"), TileCard.COLOR_OFF)
+	assert_eq(view._tip.bonus_color(), TileCard.COLOR_OFF)
 
 
 func test_カーソルを重ねている間だけ手牌や枚数を隠さない所に説明を出す():

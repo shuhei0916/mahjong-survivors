@@ -1,5 +1,5 @@
 extends GutTest
-## 牌は1枚につき1つのバフを持ち、13枚の合計がすべての武器に効く。組になった牌はバフが数倍になる。
+## 牌は1枚につき1つのバフを持ち、13枚の合計がすべての武器に効く。組ができると、組ごとに1つのセットボーナスが足される。
 
 func _hand(text: String) -> TileHand:
 	var hand := TileHand.new()
@@ -53,7 +53,13 @@ func test_組でない牌は1枚ずつのバフの合計になる():
 	assert_almost_eq(stats["speed"], 10.0 * (1.0 + _amount("1s") / 100.0), 0.001)
 
 
-func test_順子で3倍刻子で5倍になる():
+func test_セットボーナスは順子で真ん中の牌のバフの6倍刻子で12倍():
+	assert_eq(HandBuffs.set_bonus(Tile.parse("456m"))["value"], _amount("5m") * 6.0)
+	assert_eq(HandBuffs.set_bonus(Tile.parse("555m"))["value"], _amount("5m") * 12.0)
+	assert_eq(HandBuffs.set_bonus(Tile.parse("1z1z1z"))["stat"], "speed")
+
+
+func test_3枚とセットボーナスの合計で順子は3倍刻子は5倍の強さになる():
 	assert_almost_eq(_stats("456m")["attack"], 10.0 * (1.0 + _amount("4m") * 9.0 / 100.0), 0.001)
 	assert_almost_eq(_stats("555m")["attack"], 10.0 * (1.0 + _amount("5m") * 15.0 / 100.0), 0.001)
 
@@ -63,9 +69,10 @@ func test_離れて置いた牌には組のボーナスが付かない():
 
 
 func test_4枚持ちは順子のボーナスと余った1枚のバフになる():
+	# 345m のセットボーナスは真ん中の4萬の攻撃力。3萬の HP はセットボーナスに入らない
 	var stats := _stats("345m 4m")
-	assert_almost_eq(stats["hp"], 100.0 + _amount("3m") * 3.0, 0.001)
-	assert_almost_eq(stats["attack"], 10.0 * (1.0 + _amount("4m") * 7.0 / 100.0), 0.001)
+	assert_almost_eq(stats["hp"], 100.0 + _amount("3m"), 0.001)
+	assert_almost_eq(stats["attack"], 10.0 * (1.0 + _amount("4m") * (3.0 + 6.0) / 100.0), 0.001)
 
 
 func test_完成すると役の倍率で全部の牌のバフが増える():

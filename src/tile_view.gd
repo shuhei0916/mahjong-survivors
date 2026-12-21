@@ -10,12 +10,17 @@ const COLOR_HOVER := Color("f2c14e")
 const MARK_HEIGHT := 4.0
 const MARK_GAP := 2.0
 const NO_MARK := Color.TRANSPARENT
+## 印の下に出す文字（組のセットボーナス）の大きさと、そのための高さ
+const CAPTION_SIZE := 13
+const CAPTION_HEIGHT := 20.0
 const COLOR_EMPTY := Color("4a4e59")
 
 ## 牌の番号。空いた場所なら TileHand.NONE
 var tile: int
 ## 牌の下に引く、組の印の色。NO_MARK なら出さない
 var mark := NO_MARK
+## 印の下に、牌の中央にそろえて出す文字。印と同じ色。牌の幅をはみ出してよい
+var caption := ""
 var _hovered := false
 var _pressed := false
 
@@ -60,5 +65,10 @@ func _draw() -> void:
 		TileFace.draw(self, face, tile)
 	if mark != NO_MARK:
 		draw_rect(Rect2(0, TILE_SIZE.y + MARK_GAP, TILE_SIZE.x, MARK_HEIGHT), mark)
+	if caption != "":
+		var font := get_theme_default_font()
+		var width := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, CAPTION_SIZE).x
+		draw_string(font, Vector2((TILE_SIZE.x - width) / 2.0, TILE_SIZE.y + MARK_GAP + MARK_HEIGHT + CAPTION_SIZE + 1.0),
+			caption, HORIZONTAL_ALIGNMENT_LEFT, -1, CAPTION_SIZE, mark)
 	if _hovered:
 		draw_rect(Rect2(Vector2.ZERO, TILE_SIZE), COLOR_HOVER, false, 3.0)

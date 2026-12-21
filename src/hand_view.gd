@@ -2,7 +2,7 @@ class_name HandView
 extends VBoxContainer
 ## 戦闘の合間の画面。上に場の牌（拾った牌と捨てた牌）、下の中央に手牌を並べる。
 ## 場の牌をクリックすると手牌に入り、手牌の牌をクリックすると場に捨てる。ドラッグで重ねると入れ替わる。
-## 隣り合って組になった牌には、組ごとの色の印を付ける。手牌の上に持っている武器、下に13枚のバフの合計を出す。牌にカーソルを重ねるとカード（TileCard）が出る。
+## 隣り合って組になった牌には組ごとの色の印を付け、真ん中の牌の下にセットボーナスを出す。手牌の上に持っている武器、下に13枚のバフの合計を出す。牌にカーソルを重ねるとカード（TileCard）が出る。
 
 ## 牌を動かした
 signal changed
@@ -130,7 +130,7 @@ func _make_row(parent: Control) -> HBoxContainer:
 	var panel := _make_panel(PANEL_PADDING)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 0)
-	row.custom_minimum_size.y = TileView.TILE_SIZE.y
+	row.custom_minimum_size.y = TileView.TILE_SIZE.y + TileView.MARK_GAP + TileView.MARK_HEIGHT + TileView.CAPTION_HEIGHT
 	panel.add_child(row)
 	parent.add_child(panel)
 	return row
@@ -274,7 +274,12 @@ func _make_tile(area: TileHand.Area, index: int) -> TileView:
 func _show_tip(view: TileView, area: TileHand.Area, index: int) -> void:
 	if view.tile == TileHand.NONE:
 		return
-	_tip.show_tile(view.tile, _hand.kind_at(index) if area == TileHand.Area.HAND else "")
+	var id := _hand.group_ids()[index] if area == TileHand.Area.HAND else TileHand.NONE
+	var in_meld := id != TileHand.NONE and id != TileHand.PAIR
+	var meld: Array[int] = []
+	if in_meld:
+		meld = _hand.melds()[id]
+	_tip.show_tile(view.tile, meld)
 	_tip.show()
 	_tip.reset_size()
 	var tile_rect := view.get_global_rect()
@@ -299,12 +304,14 @@ func _start_drag(_at: Vector2, view: TileView, area: TileHand.Area, index: int) 
 	return {"area": area, "index": index}
 
 
-## 組になった牌に、組ごとの色の印を付ける。
+## 組になった牌に組ごとの色の印を付け、組の真ん中の牌の下にセットボーナスを出す。
 func _refresh_marks() -> void:
 	var ids := _hand.group_ids()
 	var tiles := views(TileHand.Area.HAND)
 	for i in ids.size():
 		tiles[i].mark = TileView.NO_MARK if ids[i] == TileHand.NONE else GROUP_COLORS[ids[i]]
+		var is_center := ids[i] != TileHand.NONE and ids[i] != TileHand.PAIR and i > 0 and ids[i - 1] == ids[i] and i + 1 < ids.size() and ids[i + 1] == ids[i]
+		tiles[i].caption = EffectRow.short_text(HandBuffs.set_bonus(_hand.melds()[ids[i]])) if is_center else ""
 
 
 ## 完成したときだけ、役と倍率を出す。
