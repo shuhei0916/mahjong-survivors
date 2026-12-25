@@ -1,5 +1,5 @@
 extends RefCounted
-## シミュレーション用の自動操縦。手牌と場の牌から、方針に沿って次のウェーブへ持っていく牌を選ぶ。
+## シミュレーション用の自動操縦。持っている牌から、方針に沿って残す牌を選ぶ。
 ## 今ある牌だけを見て選び、山に残った牌の枚数までは読まない。
 
 ## 方針。fast: いちばん早い完成（完成後は火力が上がるときだけ替える）
@@ -9,7 +9,7 @@ const GOALS: Array[String] = ["fast", "flush", "triplets"]
 const MELD_SIZE := 3
 
 
-## 次のウェーブへ持っていく牌を、組から並べた順で返す。完成していれば14枚、していなければ13枚。
+## 残す牌を、組から並べた順で返す。完成していれば14枚、していなければ13枚。
 static func choose(tiles: Array[int], goal: String) -> Array[int]:
 	var core := _core(tiles, goal)
 	var plan := _best_plan(core, goal != "triplets")

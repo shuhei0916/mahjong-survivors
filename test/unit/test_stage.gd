@@ -4,7 +4,7 @@ extends GutTest
 const NO_CRIT := {"type": "more", "stat": "crit_chance", "value": -100}
 
 
-# 敵が自動では湧かないウェーブ。テストで置いた敵だけを相手にする
+# 敵が自動では湧かないラン。テストで置いた敵だけを相手にする
 func _stage(effects := []) -> Stage:
 	var stage := Stage.new(effects, 1)
 	stage.spawning = false
@@ -222,7 +222,7 @@ func test_回避率は60パーセントを超えない():
 
 func test_HPは毎分のHP回復の分だけ回復し最大HPを超えない():
 	var stage := _stage([{"type": "flat", "stat": "hp_regen", "value": 60}])
-	# 最大HPまで回復しきるまで、ウェーブが終わらないようにする
+	# 最大HPまで回復しきるまで、ランが終わらないようにする
 	stage.duration = 1000.0
 	stage.player_hp = 50.0
 
@@ -291,16 +291,6 @@ func test_同じシード同じ操作なら同じ結果になる():
 
 	assert_gt(a.kills, 0)
 	assert_eq([a.player_hp, a.exp, a.kills, a.enemies.size()], [b.player_hp, b.exp, b.kills, b.enemies.size()])
-
-
-# 敵が強くなると、こちらが強くなっても火力が伸びた実感がないので、ウェーブの難しさは敵の数で上げる
-func test_ウェーブが進んでも敵の強さと倒したときのEXPは変わらない():
-	var first := Stage.new([], 1, 1).spawn_enemy(Vector2.ZERO)
-	var last := Stage.new([], 1, StageRoute.LENGTH).spawn_enemy(Vector2.ZERO)
-
-	assert_eq(last.max_hp, first.max_hp)
-	assert_eq(last.attack, first.attack)
-	assert_eq(last.exp, first.exp)
 
 
 func test_攻撃するといちばん近い敵に向かって弾を撃ち撃った時点ではダメージが入らない():
@@ -421,12 +411,6 @@ func test_クリティカル率をoverrideで0にするとクリティカル率�
 	assert_almost_eq(target.max_hp - target.hp, 100.0, 0.001)
 
 
-func test_制限時間は1ウェーブ目が20秒で5秒ずつ伸び9ウェーブ目から60秒になる():
-	var expected := {1: 20.0, 2: 25.0, 5: 40.0, 8: 55.0, 9: 60.0, 19: 60.0, 30: 60.0}
-	for number in expected:
-		assert_eq(Stage.new([], 1, number).duration, expected[number], "ウェーブ %d" % number)
-
-
 func test_弾が当たると当たった位置とダメージとクリティカルかどうかを記録し取り出すと空になる():
 	var stage := _stage([{"type": "flat", "stat": "crit_chance", "value": 200}])
 	var target := _target(stage, Vector2(100, 0))
@@ -533,8 +517,8 @@ func test_クリアと失敗の出来事を記録する():
 func test_敵を倒すとその場所に山から引いた牌が落ちる():
 	var wall := TileWall.new(1)
 	var expected := TileWall.new(1).draw()
-	var stage := Stage.new([NO_CRIT], 1, 1, wall)
-	stage.drop_chance = 1.0
+	var stage := Stage.new([NO_CRIT], 1, wall)
+	stage.tiles_per_second = INF
 	var enemy := stage.spawn_enemy(Vector2(100, 100))
 
 	stage._defeat(enemy)
@@ -547,7 +531,7 @@ func test_敵を倒すとその場所に山から引いた牌が落ちる():
 
 func test_ドロップ率が0なら牌は落ちない():
 	var stage := _stage()
-	stage.drop_chance = 0.0
+	stage.tiles_per_second = 0.0
 
 	stage._defeat(stage.spawn_enemy(Vector2.ZERO))
 
@@ -558,42 +542,121 @@ func test_山がなくなったら牌は落ちない():
 	var wall := TileWall.new(1)
 	while wall.remaining() > 0:
 		wall.draw()
-	var stage := Stage.new([], 1, 1, wall)
-	stage.drop_chance = 1.0
+	var stage := Stage.new([], 1, wall)
+	stage.tiles_per_second = INF
 
 	stage._defeat(stage.spawn_enemy(Vector2.ZERO))
 
 	assert_eq(stage.drops.size(), 0)
 
 
-func test_どのウェーブでも湧く敵をすべて倒したときの牌の数はほぼ同じ():
-	for number in range(1, StageRoute.LENGTH + 1):
-		var stage := Stage.new([], 1, number)
-		assert_almost_eq(stage.drop_chance * stage.expected_spawns(stage.duration), Stage.DROPS_PER_STAGE, 0.01)
+func test_ランは10分():
+	assert_eq(Stage.new([], 1).duration, 600.0)
 
 
-func test_落ちた牌に近づくと拾い出来事を記録する():
+func test_湧く敵をすべて倒せばいつでも同じ間隔で牌が落ちる():
 	var stage := _stage()
-	stage.drops.append(StageDrop.new(stage.player_position + Vector2(200, 0), 5))
+	for t in [0.0, 300.0, 600.0]:
+		assert_almost_eq(stage.drop_chance(t) * stage.spawn_rate(t), Stage.TILES_PER_SECOND, 0.001)
+
+
+## 手牌を持ったラン
+func _holding(tiles: String) -> Stage:
+	var stage := _stage()
+	var hand := TileHand.new()
+	hand.deal(Tile.parse(tiles))
+	stage.hold(hand)
+	return stage
+
+
+func _drop(stage: Stage, offset: Vector2, tile: String) -> void:
+	stage.drops.append(StageDrop.new(stage.player_position + offset, Tile.parse(tile)[0]))
+
+
+func test_落ちた牌に近づくとツモり出来事を記録する():
+	var stage := _holding("123m456p789s1234z")
+	_drop(stage, Vector2(200, 0), "5z")
 
 	stage.step(0.1, Vector2.ZERO)
-	assert_eq(stage.loot, [])
+	assert_true(stage.hand.can_draw())
 
 	# 移動速度200なので、1秒で拾える距離まで近づく
 	stage.step(1.0, Vector2.RIGHT)
-	assert_eq(stage.loot, [5])
+	assert_eq(stage.hand.tiles[-1], Tile.parse("5z")[0])
 	assert_eq(stage.drops.size(), 0)
 	assert_eq(stage.take_events(), ["pickup"])
 
 
-func test_クリアすると地面に残った牌もすべて拾う():
-	var stage := _stage()
-	stage.drops.append(StageDrop.new(Vector2.ZERO, 5))
+func test_捨てるまで次の牌は拾えず地面に残り捨てると拾える():
+	var stage := _holding("123m456p789s1234z")
+	_drop(stage, Vector2.ZERO, "5z")
+	_drop(stage, Vector2.ZERO, "6z")
 
-	stage.step(stage.duration, Vector2.ZERO)
+	stage.step(0.1, Vector2.ZERO)
+	stage.step(0.1, Vector2.ZERO)
+	assert_eq(stage.hand.count(), 14)
+	assert_eq(stage.drops.size(), 1)
 
-	assert_eq(stage.loot, [5])
+	assert_true(stage.discard(13))
+	stage.step(0.1, Vector2.ZERO)
+	assert_eq(stage.hand.tiles[-1], Tile.parse("6z")[0])
 	assert_eq(stage.drops.size(), 0)
+	assert_eq(stage.take_events(), ["pickup", "equip", "pickup"])
+
+
+func test_重なって落ちている牌はいちばん近いものから拾う():
+	var stage := _holding("123m456p789s1234z")
+	_drop(stage, Vector2(30, 0), "5z")
+	_drop(stage, Vector2(5, 0), "6z")
+
+	stage.step(0.01, Vector2.ZERO)
+
+	assert_eq(stage.hand.tiles[-1], Tile.parse("6z")[0])
+
+
+func test_捨てて組ができるとその場でバフが変わる():
+	# 13萬に2萬が入って順子になり、最大HPが増える
+	var stage := _holding("13m456p789s1234z9p")
+	var before := stage.player_max_hp
+	_drop(stage, Vector2.ZERO, "2m")
+	stage.step(0.01, Vector2.ZERO)
+	assert_eq(stage.player_max_hp, before, "捨てる牌を決めるまでは効かない")
+
+	stage.discard(11)
+
+	# 2萬の1枚分 +3 と、順子のセットボーナス +18
+	assert_almost_eq(stage.player_max_hp, before + 21.0, 0.001)
+
+
+func test_最大HPが変わっても残りHPの割合は変わらない():
+	var stage := _holding("13m456p789s1234z9p")
+	stage.player_hp = stage.player_max_hp * 0.5
+	_drop(stage, Vector2.ZERO, "2m")
+	stage.step(0.01, Vector2.ZERO)
+
+	stage.discard(11)
+
+	assert_almost_eq(stage.player_hp, stage.player_max_hp * 0.5, 0.001)
+
+
+func test_捨てても撃つ準備は溜まったまま():
+	var stage := _holding("123m456p789s1234z")
+	_drop(stage, Vector2.ZERO, "5z")
+	stage.step(0.5, Vector2.ZERO)
+	var charge := stage.weapon_charge(0)
+	assert_gt(charge, 0.0)
+
+	stage.discard(13)
+
+	assert_eq(stage.weapon_charge(0), charge)
+
+
+func test_決着したあとは捨てられない():
+	var stage := _holding("123m456p789s1234z")
+	stage.hand.draw(0)
+	stage.state = Stage.State.FAILED
+
+	assert_false(stage.discard(0))
 
 
 func _weapon(changes := {}) -> Dictionary:
@@ -603,7 +666,7 @@ func _weapon(changes := {}) -> Dictionary:
 
 
 func _armed_stage(weapons: Array[Dictionary]) -> Stage:
-	var stage := Stage.new([NO_CRIT], 1, 1, null, weapons)
+	var stage := Stage.new([NO_CRIT], 1, null, weapons)
 	stage.spawning = false
 	return stage
 

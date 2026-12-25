@@ -1,12 +1,12 @@
 class_name StageEnemy
 extends RefCounted
-## ウェーブに出てくる敵1体の状態。
+## ランに出てくる敵1体の状態。
 ## 種類（kind）で振る舞いが変わる:
 ## - chaser: プレイヤーを追いかけてくる
 ## - charger: 近づくと溜めてから一直線に突進する。打たれ強い
 ## - shooter: 間合いを保ち、プレイヤーに向けて弾を撃つ。打たれ弱い
 
-## 種類ごとの1ウェーブ目の強さ
+## 種類ごとの強さ
 const KINDS := {
 	"chaser": {"hp": 20.0, "attack": 8.0, "move_speed": 80.0, "radius": 14.0},
 	"charger": {"hp": 36.0, "attack": 12.0, "move_speed": 60.0, "radius": 17.0},

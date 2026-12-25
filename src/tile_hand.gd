@@ -1,25 +1,20 @@
 class_name TileHand
 extends RefCounted
-## プレイヤーの手牌と、場の牌（戦闘で拾った牌と、手牌から捨てた牌）。
-## 本物の麻雀と同じく、牌を手牌に取ってからいらない牌を捨てて13枚に戻す。取っている間は13枚を超えてよい。
-## 左から小さい順に隣り合った3枚（連番か同じ牌）が組になる。15枚目からは捨てるまでの仮置き。
-
-enum Area { HAND, POOL }
+## プレイヤーの手牌。牌を1枚ツモり、1枚捨てて13枚に戻す。捨てるまで次はツモれない。
+## 左から小さい順に隣り合った3枚（連番か同じ牌）が組になる。捨てるたびに、いちばん良い組み方に並べ直す。
 
 const NONE := -1
 const HAND_SIZE := 13
 ## 4組とペアが揃った、完成の枚数
 const COMPLETE_SIZE := 14
-## 取っている間に持てる枚数。画面の幅に収まるまで
-const MAX_SIZE := 24
 ## 作れる組の数と、group_ids でのペアの番号
 const MAX_MELDS := 4
 const PAIR := 4
 
-## 手牌。13枚より少なければ、空いた所は NONE（13枚を超えている間は空きはない）
+## 手牌。13枚より少なければ、空いた所は NONE。ツモった牌は、捨てる牌を決めるまで右端（14枚目）に付く
 var tiles: Array[int] = []
-## 場の牌。手牌に取らずに残したものは、次のウェーブへ進むと捨てられる
-var pool: Array[int] = []
+## 捨てた牌。捨てた順
+var discards: Array[int] = []
 ## 組を見つけた結果 {"starts": 組ごとの左端の位置, "pair": ペアの左端の位置} と、そのときの手牌。牌が動いていなければ使い回す
 var _groups := {}
 var _grouped_tiles: Array[int] = []
@@ -36,56 +31,44 @@ func deal(dealt: Array[int]) -> void:
 		tiles.append(NONE)
 
 
-func gain(gained: Array[int]) -> void:
-	pool.append_array(gained)
-	pool.sort()
-
-
 ## 手牌の枚数（空いた所は数えない）。
 func count() -> int:
 	return tiles.size() - tiles.count(NONE)
 
 
-## 場の牌を手牌に取る。空いた所があればそこへ、なければ右端に入る。
-func take(index: int) -> bool:
-	if count() >= MAX_SIZE:
+## ツモった牌を持っていて、捨てる牌を決めていない。
+func has_drawn() -> bool:
+	return tiles.size() > HAND_SIZE
+
+
+func can_draw() -> bool:
+	return not has_drawn()
+
+
+## 牌をツモって右端に付ける。捨てる牌を決めていなければツモれない。
+func draw(tile: int) -> bool:
+	if not can_draw():
 		return false
-	var tile: int = pool.pop_at(index)
-	var hole := tiles.find(NONE)
-	if hole >= 0:
-		tiles[hole] = tile
-	else:
-		tiles.append(tile)
+	tiles.append(tile)
 	return true
 
 
-## 手牌から捨てる。ほかの牌の並びが崩れないよう、捨てた跡には右端の牌を入れる。
+## index 番目の牌を捨て、手牌を並べ直す。ツモっていなければ捨てられない。
 func discard(index: int) -> bool:
-	if tiles[index] == NONE:
+	if not has_drawn() or index < 0 or index >= tiles.size():
 		return false
-	pool.append(tiles[index])
-	if tiles.size() <= HAND_SIZE:
-		tiles[index] = NONE
-		return true
-	var last: int = tiles.pop_back()
-	if index < tiles.size():
-		tiles[index] = last
+	discards.append(tiles.pop_at(index))
+	sort()
 	return true
 
 
-## 牌を手牌の to の牌と入れ替える。to が空いていればそこへ移す。
-func swap(area: Area, index: int, to: int) -> bool:
-	var source := tiles if area == Area.HAND else pool
-	var tile := source[index]
-	if tile == NONE or (area == Area.HAND and index == to):
-		return false
-	var other := tiles[to]
-	tiles[to] = tile
-	if other == NONE and area != Area.HAND:
-		source.remove_at(index)
-	else:
-		source[index] = other
-	return true
+## いま効いている手牌を、並べ直して返す（自分は変えない）。
+## ツモった牌は捨てる牌を決めるまで効かない。ただし、それで完成するなら14枚とも効く。
+func active() -> TileHand:
+	var result := TileHand.new()
+	result.deal(tiles if can_complete() else tiles.slice(0, HAND_SIZE))
+	result.sort()
+	return result
 
 
 ## 組になっている3枚の並び。左にある組から順に並ぶ。
@@ -194,16 +177,6 @@ func sort() -> bool:
 	var changed := sorted != tiles
 	tiles = sorted
 	return changed
-
-
-## 次のウェーブへ進める枚数か。13枚か、14枚で完成しているとき。
-func is_ready() -> bool:
-	return count() == HAND_SIZE or is_complete()
-
-
-## 場に残した牌を捨てる（次のウェーブへ進むとき）。
-func clear_pool() -> void:
-	pool.clear()
 
 
 ## 4組とペアが、それぞれ隣り合って揃った14枚か（和了の形）。

@@ -16,7 +16,7 @@ const LIST := {
 const START: Array[String] = ["fist", "fist", "fist", "fist"]
 
 
-## 武器のある枠だけを、ウェーブで使う形（Stage.BASE_WEAPON と同じ）にして枠の順に返す。suit は弾の色分けに使う牌の種類。
+## 武器のある枠だけを、戦闘で使う形（Stage.BASE_WEAPON と同じ）にして枠の順に返す。suit は弾の色分けに使う牌の種類。
 static func equip(loadout: Array[String], suit: String) -> Array[Dictionary]:
 	var weapons: Array[Dictionary] = []
 	for slot in loadout.size():

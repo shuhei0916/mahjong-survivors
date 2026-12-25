@@ -1,10 +1,9 @@
 extends RefCounted
-## 効果音の確認用。ウェーブを SECONDS 秒（既定 15）遊ばせて鳴った効果音の回数を出し、
-## 続けてウェーブの合間の画面で GO ボタンを押したときに鳴る音を出す（ヘッドレスで動く）。
+## 効果音の確認用。ランを SECONDS 秒（既定 15）遊ばせて鳴った効果音の回数を出す（ヘッドレスで動く）。
 
 
 func run(scene: Node) -> void:
-	scene._start_stage()
+	scene._start_run()
 	var sound: SoundPlayer = scene._sound
 	var counts := {}
 	var seen := {}
@@ -13,14 +12,7 @@ func run(scene: Node) -> void:
 	for i in frames:
 		await scene.get_tree().physics_frame
 		_collect(sound, counts, seen)
-	print("[scenario] ウェーブ %.0f 秒で鳴った音: %s" % [seconds, counts])
-
-	counts.clear()
-	scene._show_intermission()
-	scene._start_button.pressed.emit()
-	await scene.get_tree().process_frame
-	_collect(sound, counts, seen)
-	print("[scenario] GO ボタンで鳴った音: %s" % counts)
+	print("[scenario] ラン %.0f 秒で鳴った音: %s" % [seconds, counts])
 
 
 ## 鳴り始めた音を数える。再生器ごとの再生位置が戻ったら新しく鳴ったとみなす

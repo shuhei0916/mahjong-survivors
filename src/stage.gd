@@ -1,6 +1,6 @@
 class_name Stage
 extends RefCounted
-## 移動操作型の対CPU戦1ウェーブ分のロジック。描画からは切り離し、step で時間を進める。
+## 1回のランの戦闘のロジック。時間とともに敵が増え、制限時間まで生き延びればクリア。描画からは切り離し、step で時間を進める。
 ## ダメージ = 攻撃力 × (クリティカルならクリティカルダメージ%) × 100 / (100 + 相手の防御力)
 
 enum State { PLAYING, CLEARED, FAILED }
@@ -35,11 +35,14 @@ const POISON_DAMAGE_RATIO := 0.3
 const STATUS_DURATION := {"blind": 3.0, "poison": 4.0}
 ## 敵が一度接触ダメージを与えてから、次に与えられるようになるまでの秒数
 const CONTACT_COOLDOWN := 1.0
-## 毎秒湧く敵の数。ウェーブの始めから終わりにかけて指数関数的に増える（同じ時間ごとに同じ倍率）
-## 値はひな型（all-about-skill-tree）のもの。ビルド要素が決まったら調整し直す
-## 湧く数は1ウェーブ目が約11体、10ウェーブ目（60秒・倍率3.7）が約120体
-const SPAWN_RATE_START := 0.12
-const SPAWN_RATE_END := 1.5
+## 1回のランの長さ（秒）
+const RUN_DURATION := 600.0
+## 毎秒湧く敵の数。ランの始めから終わりにかけて指数関数的に増える（同じ時間ごとに同じ倍率）。
+## 敵の強さは変えない。敵が強くなると、こちらが強くなっても火力が伸びた実感がないため、難しさは数で上げる
+const SPAWN_RATE_START := 0.5
+const SPAWN_RATE_END := 4.0
+## 画面上の敵の上限。これより増える分は湧かない（あとからまとめて湧くこともない）
+const MAX_ENEMIES := 100
 ## 敵どうしが重なったとき、重なりのうち1秒あたりに押し戻す割合（多少の重なりは残る）
 const SEPARATION_RATE := 10.0
 ## 突進する敵: この距離まで近づくと溜め、溜めたあと一直線に突進し、しばらく突進しない
@@ -55,27 +58,20 @@ const SHOOT_INTERVAL := 2.2
 const ENEMY_PROJECTILE_SPEED := 260.0
 const ENEMY_PROJECTILE_RADIUS := 6.0
 const ENEMY_PROJECTILE_RANGE := 700.0
-## 突進する敵と弾を撃つ敵が出はじめるウェーブ
-const CHARGER_FROM := 4
-const SHOOTER_FROM := 6
+## 突進する敵と弾を撃つ敵が出はじめる時刻（秒）と、それぞれの出はじめの重み、1分ごとに増える重み
+const CHARGER_FROM := 120.0
+const SHOOTER_FROM := 240.0
+const SPECIAL_WEIGHT := 0.2
+const SPECIAL_WEIGHT_PER_MINUTE := 0.06
 ## 湧いた数と画面上の敵の数を記録する間隔（秒）。デバッグ表示のグラフに使う
-const HISTORY_INTERVAL := 0.25
-## ウェーブが1つ進むごとに、湧く数がこの割合だけ増える（1ウェーブ目が基準）。
-## 敵の強さはウェーブで変えない。敵が強くなると、こちらが強くなっても火力が伸びた実感がないため、難しさは数で上げる
-const COUNT_GROWTH := 0.3
-## 制限時間（秒）。Brotato に倣い、1ウェーブ目から1つ進むごとに伸びて上限で止まる
-const DURATION_START := 20.0
-const DURATION_GROWTH := 5.0
-const DURATION_MAX := 60.0
-## 湧く敵をすべて倒したときに落ちる牌の数の目安。どのウェーブでも同じくらい落ちるよう、落ちる確率はここから決める
-const DROPS_PER_STAGE := 8.0
+const HISTORY_INTERVAL := 1.0
+## 湧く敵をすべて倒したときに、1秒あたりに落ちる牌の数。落ちる確率は、敵の増え方に合わせてここから決める
+const TILES_PER_SECOND := 0.2
 ## 落ちた牌を拾える、プレイヤーの縁からの距離
 const PICKUP_RADIUS := 24.0
 
-## 何ウェーブ目か。1から始まる
-var number: int
 var state := State.PLAYING
-var duration: float
+var duration := RUN_DURATION
 var time := 0.0
 ## false にすると敵が自動では湧かない（テスト用）
 var spawning := true
@@ -86,21 +82,21 @@ var enemies: Array[StageEnemy] = []
 var projectiles: Array[StageProjectile] = []
 ## 敵が撃った弾
 var enemy_projectiles: Array[StageProjectile] = []
-## このウェーブで湧いた敵の数
+## 湧いた敵の数
 var spawned := 0
 ## 一定間隔で記録した {time, alive（画面上の敵の数）, spawned（それまでに湧いた数）}
 var history: Array[Dictionary] = []
-## このウェーブで得たEXPと倒した敵の数
+## ランで得たEXPと倒した敵の数
 var exp := 0
 var kills := 0
 ## 持っている武器（なければ基本の攻撃）。それぞれが別々に敵を狙って撃つ
 var weapons: Array[Dictionary] = []
-## 敵を倒したときに牌が落ちる確率（テストで変えられる）
-var drop_chance: float
+## 1秒あたりに落ちる牌の数（テストで変えられる）
+var tiles_per_second := TILES_PER_SECOND
 ## 地面に落ちている牌
 var drops: Array[StageDrop] = []
-## このウェーブで拾った牌
-var loot: Array[int] = []
+## プレイヤーの手牌。null なら牌を拾わない。hold で持たせる
+var hand: TileHand
 ## クリアしたときに画面から消した敵（消える演出用）。倒したことにはしない
 var despawned: Array[StageEnemy] = []
 
@@ -125,19 +121,48 @@ var _shots: Array[Dictionary] = []
 var _events: Array[String] = []
 
 
-func _init(player_effects: Array, seed: int, p_number := 1, wall: TileWall = null, p_weapons: Array[Dictionary] = []) -> void:
+func _init(player_effects: Array, seed: int, wall: TileWall = null, p_weapons: Array[Dictionary] = []) -> void:
 	weapons = p_weapons.duplicate()
 	if weapons.is_empty():
-		weapons.append(BASE_WEAPON)
-	number = p_number
-	duration = minf(DURATION_START + DURATION_GROWTH * (number - 1), DURATION_MAX)
+		weapons.append(BASE_WEAPON.duplicate())
 	_effects = player_effects
 	_rng.seed = seed
 	_loot_rng.seed = seed + 1
 	_wall = wall if wall != null else TileWall.new(seed)
-	drop_chance = minf(DROPS_PER_STAGE / expected_spawns(duration), 1.0)
 	player_max_hp = Stats.calculate(_effects)["hp"]
 	player_hp = player_max_hp
+
+
+## 手牌を持たせる。以後、拾った牌はこの手牌に入り、手牌のバフが効く。
+func hold(p_hand: TileHand) -> void:
+	hand = p_hand
+	_apply_hand()
+
+
+## 山に残っている牌の数。
+func tiles_left() -> int:
+	return _wall.remaining()
+
+
+## 手牌の index 番目の牌を捨てる。ツモっていないときと、決着したあとは捨てられない。
+func discard(index: int) -> bool:
+	if state != State.PLAYING or hand == null or not hand.discard(index):
+		return false
+	_events.append("equip")
+	_apply_hand()
+	return true
+
+
+## いまの手牌のバフと弾の色を反映する。最大HPが変わっても、残りHPの割合は変えない（入れ替えで回復したり力尽きたりしないように）。
+func _apply_hand() -> void:
+	var active := hand.active()
+	_effects = HandBuffs.effects(active)
+	var suit := HandBuffs.main_suit(active.tiles)
+	for weapon in weapons:
+		weapon["suit"] = suit
+	var ratio := player_hp / player_max_hp
+	player_max_hp = Stats.calculate(_effects)["hp"]
+	player_hp = player_max_hp * ratio
 
 
 func spawn_enemy(position: Vector2, kind := "chaser") -> StageEnemy:
@@ -149,30 +174,30 @@ func spawn_enemy(position: Vector2, kind := "chaser") -> StageEnemy:
 	return enemy
 
 
-## ウェーブの番号ごとの、湧く敵の種類の重み。序盤は追いかけてくる敵だけで、中盤から突進と射撃の敵が加わり、だんだん増える
-static func kind_weights(p_number: int) -> Dictionary:
+## 時刻 t の、湧く敵の種類の重み。始めは追いかけてくる敵だけで、あとから突進と射撃の敵が加わり、だんだん増える
+static func kind_weights(t: float) -> Dictionary:
 	var weights := {"chaser": 1.0}
-	if p_number >= CHARGER_FROM:
-		weights["charger"] = 0.2 + 0.06 * (p_number - CHARGER_FROM)
-	if p_number >= SHOOTER_FROM:
-		weights["shooter"] = 0.2 + 0.06 * (p_number - SHOOTER_FROM)
+	if t >= CHARGER_FROM:
+		weights["charger"] = SPECIAL_WEIGHT + SPECIAL_WEIGHT_PER_MINUTE * (t - CHARGER_FROM) / 60.0
+	if t >= SHOOTER_FROM:
+		weights["shooter"] = SPECIAL_WEIGHT + SPECIAL_WEIGHT_PER_MINUTE * (t - SHOOTER_FROM) / 60.0
 	return weights
-
-
-## ウェーブの番号ごとの、湧く数の倍率。1ウェーブ目が1
-static func count_multiplier(p_number: int) -> float:
-	return 1.0 + COUNT_GROWTH * (p_number - 1)
 
 
 ## 時刻 t の、毎秒湧く敵の数。
 func spawn_rate(t: float) -> float:
-	return count_multiplier(number) * SPAWN_RATE_START * pow(SPAWN_RATE_END / SPAWN_RATE_START, t / duration)
+	return SPAWN_RATE_START * pow(SPAWN_RATE_END / SPAWN_RATE_START, t / duration)
+
+
+## 時刻 t に、敵を倒したときに牌が落ちる確率。
+func drop_chance(t: float) -> float:
+	return minf(tiles_per_second / spawn_rate(t), 1.0)
 
 
 ## 時刻 t までに湧く予定の敵の数（spawn_rate を0から t まで積分したもの）。
 func expected_spawns(t: float) -> float:
 	var growth := log(SPAWN_RATE_END / SPAWN_RATE_START)
-	return count_multiplier(number) * SPAWN_RATE_START * duration / growth * (pow(SPAWN_RATE_END / SPAWN_RATE_START, t / duration) - 1.0)
+	return SPAWN_RATE_START * duration / growth * (pow(SPAWN_RATE_END / SPAWN_RATE_START, t / duration) - 1.0)
 
 
 ## delta 秒だけ時間を進める。move はプレイヤーの移動方向。
@@ -213,11 +238,12 @@ func _regenerate(delta: float) -> void:
 func _spawn(_delta: float) -> void:
 	while _auto_spawned < roundi(expected_spawns(time)):
 		_auto_spawned += 1
-		spawn_enemy(_random_edge_position(), _random_kind())
+		if enemies.size() < MAX_ENEMIES:
+			spawn_enemy(_random_edge_position(), _random_kind())
 
 
 func _random_kind() -> String:
-	var weights := kind_weights(number)
+	var weights := kind_weights(time)
 	var total := 0.0
 	for w in weights.values():
 		total += w
@@ -378,28 +404,35 @@ func _defeat(enemy: StageEnemy) -> void:
 	exp += whole
 	_exp_fraction -= whole
 	kills += 1
-	if _wall.remaining() > 0 and _loot_rng.randf() < drop_chance:
+	if _wall.remaining() > 0 and _loot_rng.randf() < drop_chance(time):
 		drops.append(StageDrop.new(enemy.position, _wall.draw()))
 
 
-## プレイヤーの近くに落ちている牌を拾う。
+## 手の届く牌のうち、いちばん近い1枚を手牌に取る。捨てる牌を決めるまで次は拾えない。
 func _pick_up() -> void:
-	for drop in drops.duplicate():
-		if drop.position.distance_to(player_position) <= PLAYER_RADIUS + PICKUP_RADIUS:
-			drops.erase(drop)
-			loot.append(drop.tile)
-			_events.append("pickup")
+	if hand == null or not hand.can_draw():
+		return
+	var nearest: StageDrop = null
+	var nearest_distance := INF
+	for drop in drops:
+		var distance := drop.position.distance_to(player_position)
+		if distance <= PLAYER_RADIUS + PICKUP_RADIUS and distance < nearest_distance:
+			nearest = drop
+			nearest_distance = distance
+	if nearest == null:
+		return
+	drops.erase(nearest)
+	hand.draw(nearest.tile)
+	_events.append("pickup")
+	_apply_hand()
 
 
-## クリアしたときの後片付け。Brotato と同じく、画面上の敵と弾を消し、拾い忘れた牌もすべて拾う。
+## クリアしたときの後片付け。画面上の敵と弾を消す。
 func _clear_field() -> void:
 	despawned = enemies.duplicate()
 	enemies.clear()
 	projectiles.clear()
 	enemy_projectiles.clear()
-	for drop in drops:
-		loot.append(drop.tile)
-	drops.clear()
 
 
 ## 前回取り出してから弾が当たった記録を返し、記録を空にする（ダメージの数値の表示用）。

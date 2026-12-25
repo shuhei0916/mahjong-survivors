@@ -23,7 +23,7 @@ func test_どの方針でも持っている牌から進める枚数を選ぶ():
 	var owned := Tile.counts(Tile.parse(text))
 	for goal in AutoHand.GOALS:
 		var hand := _choose(text, goal)
-		assert_true(hand.is_ready(), goal)
+		assert_true(hand.count() == TileHand.HAND_SIZE or hand.is_complete(), goal)
 		var used := Tile.counts(hand.tiles)
 		for tile in Tile.KINDS:
 			assert_lte(used[tile], owned[tile], goal)

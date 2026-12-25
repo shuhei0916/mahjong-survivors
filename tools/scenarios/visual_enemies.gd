@@ -1,12 +1,12 @@
 extends RefCounted
-## 見た目確認用。ウェーブ（環境変数 STAGE、既定 8）を始めて SECONDS 秒（既定 15）ほど湧くに任せ、
+## 見た目確認用。ランを環境変数 TIME 秒（既定 420）の時点から始めて SECONDS 秒（既定 15）ほど湧くに任せ、
 ## 突進の溜め・弾を撃つ敵・盲目と毒の敵を近くに置き、F3 のデバッグ表示を出す。プレイヤーは倒れないようにする。
 
 
 func run(scene: Node) -> void:
-	scene._stage_number = int(OS.get_environment("STAGE")) if OS.has_environment("STAGE") else 8
-	scene._start_stage()
+	scene._start_run()
 	var stage: Stage = scene._stage_view.stage
+	stage.time = float(OS.get_environment("TIME")) if OS.has_environment("TIME") else 420.0
 	var seconds := float(OS.get_environment("SECONDS")) if OS.has_environment("SECONDS") else 15.0
 	for i in roundi(seconds * Engine.physics_ticks_per_second):
 		stage.player_hp = stage.player_max_hp

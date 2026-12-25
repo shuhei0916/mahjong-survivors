@@ -1,5 +1,5 @@
 extends GutTest
-## 拾った牌を手牌に取り、いらない牌を捨てる。取っている間は13枚を超えてよく、13枚に戻すと次へ進める。
+## 牌を1枚ツモり、1枚捨てて13枚に戻す。捨てるまで次はツモれない。
 
 const DEALT := "9m1z5p3m1z7s2m4p1m6p2z8s3z"
 
@@ -15,120 +15,66 @@ func test_配られた牌は並べ替えずに手牌に入る():
 	assert_eq(hand.tiles, Tile.parse(DEALT))
 
 
-func test_拾った牌を取ると手牌の右端に加わり13枚を超えられる():
-	hand.gain(Tile.parse("5z2m"))
-	assert_eq(hand.pool, Tile.parse("2m5z"), "拾った牌は番号順")
+func test_ツモった牌は手牌の右端に付き捨てるまで次はツモれない():
+	assert_true(hand.can_draw())
+	assert_false(hand.has_drawn())
 
-	assert_true(hand.take(1))
-	assert_true(hand.take(0))
+	assert_true(hand.draw(Tile.parse("5z")[0]))
 
-	assert_eq(hand.tiles, Tile.parse(DEALT + "5z2m"))
-	assert_eq(hand.count(), 15)
-	assert_eq(hand.pool, [])
-
-
-func test_捨てた跡には右端の牌が入りほかの牌は動かない():
-	hand.gain(Tile.parse("5z2m"))
-	hand.take(0)
-	hand.take(0)
-
-	assert_true(hand.discard(1))
-
-	assert_eq(hand.tiles, Tile.parse("9m5z5p3m1z7s2m4p1m6p2z8s3z2m"))
-	assert_eq(hand.pool, Tile.parse("1z"))
+	assert_eq(hand.tiles, Tile.parse(DEALT + "5z"))
+	assert_true(hand.has_drawn())
+	assert_false(hand.can_draw())
+	assert_false(hand.draw(Tile.parse("6z")[0]))
+	assert_eq(hand.tiles, Tile.parse(DEALT + "5z"), "2枚目は入らない")
 
 
-func test_右端の牌を捨てるとそのまま減る():
-	hand.gain(Tile.parse("5z"))
-	hand.take(0)
+func test_手牌の牌を捨てるとツモった牌が手牌に入り自動で整理される():
+	hand.deal(Tile.parse("12m456p789s1234z9p"))
+	hand.draw(Tile.parse("3m")[0])
 
-	hand.discard(13)
+	assert_true(hand.discard(11))
 
-	assert_eq(hand.tiles, Tile.parse(DEALT))
-
-
-func test_13枚から捨てると空きができ次に取った牌がそこに入る():
-	hand.gain(Tile.parse("2m"))
-	hand.discard(1)
-	assert_eq(hand.tiles[1], TileHand.NONE)
-	assert_eq(hand.count(), 12)
-	assert_false(hand.discard(1), "空いた所は捨てられない")
-
-	hand.take(0)
-
-	assert_eq(hand.tiles.slice(0, 3), Tile.parse("9m2m5p"))
+	assert_eq(hand.tiles, Tile.parse("123m456p789s9p123z"))
+	assert_eq(hand.discards, Tile.parse("4z"))
+	assert_true(hand.can_draw())
 
 
-func test_捨てた牌は場の牌の末尾に並び手牌に戻せる():
-	hand.gain(Tile.parse("5z"))
-	hand.discard(1)
-	assert_eq(hand.pool, Tile.parse("5z1z"))
+func test_ツモった牌をそのまま捨てると手牌は変わらない():
+	hand.sort()
+	var before := hand.tiles.duplicate()
+	hand.draw(Tile.parse("5z")[0])
 
-	assert_true(hand.take(1))
+	assert_true(hand.discard(13))
 
-	assert_eq(hand.tiles, Tile.parse(DEALT))
-	assert_eq(hand.pool, Tile.parse("5z"))
-
-
-func test_手牌は画面に収まる枚数までしか取れない():
-	hand.gain(Tile.parse("123456789m1234p"))
-	while hand.count() < TileHand.MAX_SIZE:
-		assert_true(hand.take(0))
-
-	assert_false(hand.take(0))
-	assert_eq(hand.count(), TileHand.MAX_SIZE)
+	assert_eq(hand.tiles, before)
+	assert_eq(hand.discards, Tile.parse("5z"))
 
 
-func test_重ねた牌と入れ替える():
-	hand.gain(Tile.parse("2m"))
-
-	assert_true(hand.swap(TileHand.Area.HAND, 0, 12))
-	assert_eq(hand.tiles[0], Tile.parse("3z")[0])
-	assert_eq(hand.tiles[12], Tile.parse("9m")[0])
-
-	assert_true(hand.swap(TileHand.Area.POOL, 0, 0))
-	assert_eq(hand.tiles[0], Tile.parse("2m")[0])
-	assert_eq(hand.pool, Tile.parse("3z"))
-
-	assert_false(hand.swap(TileHand.Area.HAND, 0, 0))
+func test_ツモっていないときと牌のない所は捨てられない():
+	assert_false(hand.discard(0))
+	hand.draw(Tile.parse("5z")[0])
+	assert_false(hand.discard(14))
+	assert_false(hand.discard(-1))
+	assert_eq(hand.count(), 14)
+	assert_eq(hand.discards, [])
 
 
-func test_空いた所に重ねるとそこへ移る():
-	hand.gain(Tile.parse("2m"))
-	hand.discard(1)
+func test_ツモった牌は捨てる牌を決めるまで組に使われない():
+	hand.deal(Tile.parse("456p789s1234z9p12m"))
+	hand.draw(Tile.parse("3m")[0])
 
-	hand.swap(TileHand.Area.POOL, 0, 1)
+	var active := hand.active()
 
-	assert_eq(hand.tiles[1], Tile.parse("2m")[0])
-	assert_eq(hand.pool, Tile.parse("1z"), "捨てた牌だけが残る")
-
-
-func test_次へ進めるのは13枚のときか14枚で完成しているときだけ():
-	assert_true(hand.is_ready())
-
-	hand.discard(0)
-	assert_false(hand.is_ready(), "12枚")
-
-	hand.deal(Tile.parse(DEALT + "1m"))
-	assert_false(hand.is_ready(), "完成していない14枚")
-
-	hand.deal(Tile.parse("123m456p777s555z22m"))
-	assert_true(hand.is_ready(), "完成した14枚")
-
-	hand.deal(Tile.parse("123m456p777s555z222m"))
-	assert_false(hand.is_complete(), "15枚")
-	assert_false(hand.is_ready(), "15枚")
+	assert_eq(active.count(), 13)
+	assert_eq(active.melds().size(), 2)
+	assert_eq(hand.count(), 14, "元の手牌は変えない")
 
 
-func test_次へ進むと場の牌がなくなり手牌は残る():
-	hand.gain(Tile.parse("5z6z"))
-	hand.discard(0)
-	hand.take(2)
+func test_ツモった牌で完成するなら14枚とも効く():
+	hand.deal(Tile.parse("12m456p777s555z22m"))
+	hand.draw(Tile.parse("3m")[0])
 
-	hand.clear_pool()
-
-	assert_eq(hand.pool, [])
-	assert_eq(hand.tiles, Tile.parse(DEALT))
+	assert_true(hand.active().is_complete())
 
 
 func test_4組とペアがそれぞれ隣り合って揃うと完成():
@@ -166,7 +112,7 @@ func test_左から小さい順に隣り合った牌だけが組になる():
 
 func test_空いた所をはさむと組にならない():
 	hand.deal(Tile.parse("4m9p56m"))
-	hand.discard(1)
+	hand.tiles[1] = TileHand.NONE
 	assert_eq(hand.melds(), [])
 
 
@@ -189,9 +135,8 @@ func test_完成したときだけペアも見分ける():
 
 func test_牌を動かすと組を見つけ直す():
 	_group_ids("12m11z")
-	hand.gain(Tile.parse("3m"))
 	assert_eq(hand.melds(), [])
-	hand.swap(TileHand.Area.POOL, 0, 2)
+	hand.tiles[2] = Tile.parse("3m")[0]
 	assert_eq(hand.melds().size(), 1)
 
 
@@ -243,19 +188,16 @@ func test_13枚を超えた分も失わず右に並べる():
 	assert_eq(Tile.counts(hand.tiles), Tile.counts(Tile.parse(text)))
 
 
-func test_整理は空いた所を右に寄せ場の牌には触らない():
+func test_整理は空いた所を右に寄せる():
 	var hand := TileHand.new()
 	hand.deal(Tile.parse("123m456p789s1234z"))
-	hand.gain(Tile.parse("55m"))
-	hand.discard(0)
-	var pool: Array[int] = hand.pool.duplicate()
+	hand.tiles[0] = TileHand.NONE
 
 	hand.sort()
 
 	assert_eq(hand.tiles.size(), TileHand.HAND_SIZE)
 	assert_eq(hand.tiles[-1], TileHand.NONE)
 	assert_eq(hand.count(), 12)
-	assert_eq(hand.pool, pool)
 
 
 func test_整理で何も変わらなければfalseを返す():

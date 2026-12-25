@@ -54,7 +54,7 @@ tools/dump_tree.sh [options]
 | `moveto:<NodePath>` / `clickon:<NodePath>` | ノードの画面位置へマウス移動 / 左クリック（カメラ変換込み） |
 | `mdrag:400,300,500,250` | 中ボタンを押したまま 1点目→2点目へドラッグ |
 | `wait:10` | フレーム待機 |
-| `call:_start_stage` / `call:Path/method` | メソッドを呼んで戻り値を表示（引数なしのみ。パスを省くとシーンルート） |
+| `call:_start_run` / `call:Path/method` | メソッドを呼んで戻り値を表示（引数なしのみ。パスを省くとシーンルート） |
 | `script:res://tools/scenarios/x.gd` | シナリオの `run(scene)` を実行（await 可）。キーの押しっぱなしや複数フレームの観察など、ステップで書けない操作に使う |
 | `shot:<絶対パス.png>` | 画面を PNG に保存（screenshot.sh で起動したときのみ） |
 
@@ -62,36 +62,33 @@ tools/dump_tree.sh [options]
 （`pos` / `rot` / `scale` / `rect` / `text` / `HIDDEN` / `modulate` / `z` / `color`）を表示する。
 
 ```bash
-tools/dump_tree.sh --depth=4                          # 起動直後（配牌の画面）の構成
-tools/dump_tree.sh "--do=call:_start_stage;wait:60" --depth=1   # ウェーブを始めて1秒後
-tools/dump_tree.sh "--do=call:_start_stage;key:ESCAPE" --depth=4  # 一時停止メニュー
+tools/dump_tree.sh --depth=4                          # 起動直後（開始の画面）の構成
+tools/dump_tree.sh "--do=call:_start_run;wait:60" --depth=1   # ランを始めて1秒後
+tools/dump_tree.sh "--do=call:_start_run;key:ESCAPE" --depth=4  # 一時停止メニュー
 ```
 
 ### このプロジェクトでよく使う操作
 
-- ウェーブを始める: `call:_start_stage`（合間の画面の GO ボタンと同じ。起動直後は配牌の画面で、まだ始まっていない）
-- 合間の画面を出す: `call:_show_intermission`
+- ランを始める: `call:_start_run`（開始の画面の GO ボタンと同じ。起動直後はまだ始まっていない）
 - 一時停止メニュー: `key:ESCAPE`
-- ウェーブ中のデバッグ表示（湧き方のグラフと敵の内訳）: `key:F3`
-- UI はコードで組み立てている。主なノードには名前を付けてあり（`StageView` / `Intermission` / `PauseMenu`）、ほかは自動名になる（下の注意を参照）
+- ラン中のデバッグ表示（湧き方のグラフと敵の内訳）: `key:F3`
+- UI はコードで組み立てている。主なノードには名前を付けてあり（`StageView` / `Menu` / `PauseMenu`）、ほかは自動名になる（下の注意を参照）
 
 ### シナリオ
 `tools/scenarios/` に `extends RefCounted` で `func run(scene: Node) -> void` を持つスクリプトを置く。
 `scene` は起動したシーンのルート。観察結果は `print` で出力する。追加したらこの一覧に一行で説明を書く。
 
-- `visual_stage_range.gd`: 見た目確認用。射程と素早さを伸ばしてウェーブを始め、射程の端に倒れない的を2体置いて弾を撃たせる（射程の円と飛んでいる弾を撮る）。環境変数 `RANGE` で射程に足す値（既定 200）、`PROJECTILES` で投射物の数（既定 1）、`PIERCE` で貫通（既定 0）
-- `finish_stage.gd`: 環境変数 `STAGE`（既定 10＝最後のウェーブ）をクリアした直後の状態を作り、合間の画面に移ったあとの次のウェーブ・ルート・メッセージを出力する。ランの完走の確認に使う（ヘッドレスで動く）
-- `visual_enemies.gd`: 見た目確認用。ウェーブ（`STAGE`、既定 8）を `SECONDS` 秒（既定 15）湧くに任せ（プレイヤーは倒れない）、突進の溜め・弾を撃つ敵・盲目と毒の敵を近くに置いて F3 のデバッグ表示（湧き方のグラフ）を出す
-- `hand_screen.gd`: 見た目確認用。環境変数 `HAND`（`159m124p555s135z7z` のように書いた順に並ぶ）と `POOL`（場の牌、`123m55z`）の牌を持たせて合間の画面を出す。`ACTIONS=p0,h3,p0>h2,h1>p,go` を本物のマウス入力で順に行い、そのたびに牌を出力する（**screenshot.sh で動かす**）。`h` は手牌、`p` は場の牌（番号なしなら牌のない所）、数字は左からの番号。1つならクリック、`>` でつなぐとドラッグ＆ドロップ、`go` は次へ進むボタン、`sort` は整理ボタン。`HOVER=h0` で最後にその牌へカーソルを重ねて説明を出す
+- `visual_stage_range.gd`: 見た目確認用。射程と素早さを伸ばしてランを始め、射程の端に倒れない的を2体置いて弾を撃たせる（射程の円と飛んでいる弾を撮る）。環境変数 `RANGE` で射程に足す値（既定 200）、`PROJECTILES` で投射物の数（既定 1）、`PIERCE` で貫通（既定 0）
+- `visual_enemies.gd`: 見た目確認用。ランを `TIME` 秒（既定 420）の時点から始めて `SECONDS` 秒（既定 15）湧くに任せ（プレイヤーは倒れない）、突進の溜め・弾を撃つ敵・盲目と毒の敵を近くに置いて F3 のデバッグ表示を出す
 - `visual_drops.gd`: 見た目確認用。プレイヤーの周りに34種類の牌を落とす
-- `balance.gd`: 難しさの確認用。逃げ回る自動操縦でいくつかの手牌を戦わせ、ウェーブごとのクリア率・残りHP・倒した割合を出す（ヘッドレスで動く）。環境変数 `STAGES`（既定 1,3,5,7,10）、`TRIALS`（既定 4）
-- `run_progress.gd`: 手牌の育ち方の確認用。自動操縦（`tools/auto_hand.gd` が牌を選ぶ）で1ランを何度も通し、ウェーブごとの完成率・翻・理論DPMを出す（ヘッドレスで動く）。環境変数 `RUNS`（既定 200）、`PLANS`（`fast,flush,triplets,fast_then_flush`）、`KILL`（敵を倒す割合、既定 1）、`BATTLE=1`（割合を使わず実際に戦う。1ラン約10秒かかる）
-- `sound_log.gd`: 効果音の確認用。ウェーブを環境変数 `SECONDS`（既定 15）秒遊ばせて鳴った効果音の回数を出し、続けて合間の画面の GO ボタンで鳴る音を出す（ヘッドレスで動く）
+- `sound_log.gd`: 効果音の確認用。ランを環境変数 `SECONDS`（既定 15）秒遊ばせて鳴った効果音の回数を出す（ヘッドレスで動く）
+- `visual_hand.gd`: 手牌の見た目と操作の確認用。`HAND` の手牌で始めて `DRAWN` を拾わせ、`CLICK=11`（左から0始まり）の牌を本物のマウス入力で捨てる。`HOVER=0` で最後にカーソルを重ねる（**screenshot.sh で動かす**）
+- `run_sim.gd`: 難しさと手牌の育ち方の確認用。自動操縦で1ランを通し、1分ごとの敵の数・HP・ツモ・組と、結果を出す（ヘッドレスで動く）。環境変数 `TRIALS`（既定 4）、`SEED`、`GOAL`（`fast` / `flush` / `triplets` / `none`）、`THINK`（捨てるまでの秒数、既定 1.5）。1ラン数秒。GOAL を分けて並列に動かすと速い
 
 ## スクリーンショット（描画の確認）
 
 ```bash
-tools/screenshot.sh "--do=wait:10;shot:<scratchpad の絶対パス>/hand.png;call:_start_stage;wait:300;shot:<scratchpad の絶対パス>/stage.png" --depth=0
+tools/screenshot.sh "--do=wait:10;shot:<scratchpad の絶対パス>/hand.png;call:_start_run;wait:300;shot:<scratchpad の絶対パス>/stage.png" --depth=0
 ```
 
 - 引数は dump_tree.sh と同じで、`shot:<絶対パス.png>` ステップで画面を保存する（Read で画像を見られる）。1回の起動で何枚でも撮れる。

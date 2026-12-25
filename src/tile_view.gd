@@ -1,6 +1,6 @@
 class_name TileView
 extends Control
-## 画面に並べる牌1枚、または牌を置ける空いた場所。クリックとドラッグの働きは HandView が決める。
+## 画面に並べる牌1枚、または牌を置ける空いた場所。クリックの働きは使う側が決める。
 
 signal clicked
 

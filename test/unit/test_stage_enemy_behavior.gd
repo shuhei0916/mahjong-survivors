@@ -4,8 +4,8 @@ extends GutTest
 const NO_CRIT := {"type": "more", "stat": "crit_chance", "value": -100}
 
 
-func _stage(number := 1) -> Stage:
-	var stage := Stage.new([NO_CRIT], 1, number)
+func _stage() -> Stage:
+	var stage := Stage.new([NO_CRIT], 1)
 	stage.spawning = false
 	stage.duration = 1000.0
 	return stage
@@ -218,24 +218,24 @@ func test_盲目の敵は突進も射撃もしない():
 
 # --- 敵の種類の出方 ---
 
-func test_序盤は追いかけてくる敵だけで中盤から突進と射撃の敵が加わる():
-	assert_eq(Stage.kind_weights(1).keys(), ["chaser"])
-	assert_eq(Stage.kind_weights(Stage.CHARGER_FROM - 1).keys(), ["chaser"])
+func test_始めは追いかけてくる敵だけで時間がたつと突進と射撃の敵が加わる():
+	assert_eq(Stage.kind_weights(0.0).keys(), ["chaser"])
+	assert_eq(Stage.kind_weights(Stage.CHARGER_FROM - 1.0).keys(), ["chaser"])
 	assert_true(Stage.kind_weights(Stage.CHARGER_FROM).has("charger"))
 	assert_false(Stage.kind_weights(Stage.CHARGER_FROM).has("shooter"))
 	assert_true(Stage.kind_weights(Stage.SHOOTER_FROM).has("shooter"))
 
 
-func test_後のウェーブほど追いかけてくる敵以外の割合が増える():
+func test_時間がたつほど追いかけてくる敵以外の割合が増える():
 	var mid := Stage.kind_weights(Stage.SHOOTER_FROM)
-	var last := Stage.kind_weights(StageRoute.LENGTH)
+	var last := Stage.kind_weights(Stage.RUN_DURATION)
 
 	assert_gt(last["charger"] / last["chaser"], mid["charger"] / mid["chaser"])
 
 
 func test_湧く敵は重みに応じた種類になる():
-	var stage := Stage.new([], 3, StageRoute.LENGTH)
-	stage.duration = 1000.0
+	var stage := Stage.new([], 3)
+	stage.time = Stage.SHOOTER_FROM
 	var kinds := {}
 	for i in 1000:
 		stage.step(0.1, Vector2.ZERO)
@@ -244,6 +244,20 @@ func test_湧く敵は重みに応じた種類になる():
 		stage.enemies.clear()
 
 	assert_eq(kinds.keys().size(), 3, "湧いた種類: %s" % [kinds.keys()])
+
+
+func test_画面上の敵は上限より増えず減ったあともまとめて湧かない():
+	var stage := Stage.new([], 1)
+	for i in Stage.MAX_ENEMIES:
+		_dummy(stage, Vector2(300, 0))
+	stage.time = 300.0
+
+	stage.step(0.1, Vector2.ZERO)
+	assert_eq(stage.enemies.size(), Stage.MAX_ENEMIES)
+
+	stage.enemies.clear()
+	stage.step(0.1, Vector2.ZERO)
+	assert_lt(stage.enemies.size(), 5)
 
 
 func test_種類ごとに強さが違う():
@@ -258,7 +272,7 @@ func test_種類ごとに強さが違う():
 
 # --- 湧き方 ---
 
-func test_毎秒の湧く数はウェーブの終わりに向けて指数関数的に増える():
+func test_毎秒の湧く数はランの終わりに向けて指数関数的に増える():
 	var stage := Stage.new([], 1)
 	var start := stage.spawn_rate(0.0)
 	var middle := stage.spawn_rate(stage.duration / 2.0)
@@ -266,19 +280,6 @@ func test_毎秒の湧く数はウェーブの終わりに向けて指数関数�
 
 	assert_almost_eq(end / start, Stage.SPAWN_RATE_END / Stage.SPAWN_RATE_START, 0.001)
 	assert_almost_eq(middle / start, end / middle, 0.001, "同じ時間で同じ倍率だけ増える")
-
-
-func test_後のウェーブほど同じ時刻に湧く数が多い():
-	var first := Stage.new([], 1, 1)
-	var third := Stage.new([], 1, 3)
-	var last := Stage.new([], 1, StageRoute.LENGTH)
-	# 時間の長さの違いを除くため、同じ時刻の割合で比べる
-	for ratio in [0.0, 0.5, 1.0]:
-		var rate_first := first.spawn_rate(first.duration * ratio)
-		assert_almost_eq(third.spawn_rate(third.duration * ratio), rate_first * Stage.count_multiplier(3), 0.0001)
-		assert_almost_eq(last.spawn_rate(last.duration * ratio), rate_first * Stage.count_multiplier(StageRoute.LENGTH), 0.0001)
-	assert_gt(Stage.count_multiplier(3), Stage.count_multiplier(1))
-	assert_eq(Stage.count_multiplier(1), 1.0)
 
 
 func test_実際に湧いた数は予定の累計に沿う():
@@ -304,13 +305,13 @@ func test_時間ごとの湧いた数と画面上の敵の数を記録する():
 	var stage := Stage.new([], 1)
 	stage.spawning = false
 	stage.duration = 1000.0
-	stage.spawn_enemy(Vector2(100, 100))
-	_run(stage, 1.0)
-	stage.spawn_enemy(Vector2(100, 700))
-	_run(stage, 1.0)
+	_dummy(stage, Vector2(-400, 0))
+	_run(stage, 4.0)
+	_dummy(stage, Vector2(400, 0))
+	_run(stage, 4.0)
 
 	var last: Dictionary = stage.history[-1]
-	assert_almost_eq(last["time"], 2.0, Stage.HISTORY_INTERVAL)
+	assert_almost_eq(last["time"], 8.0, Stage.HISTORY_INTERVAL)
 	assert_eq(last["alive"], 2)
 	assert_gt(stage.history.size(), 3)
 	assert_eq(stage.history[0]["alive"], 1)

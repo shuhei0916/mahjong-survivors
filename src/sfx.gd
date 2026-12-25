@@ -11,7 +11,7 @@ const FADE_OUT := 0.005
 ## t: 鳴り始め（秒） / dur: 長さ / f: [始めの周波数, 終わりの周波数]（Hz）/ wave: sine, square, tri, saw, noise
 ## amp: 音量（0〜1） / decay: 減衰の時定数（秒。省くと減衰しない） / attack: 立ち上がり（秒）
 const SOUNDS := {
-	# ウェーブ
+	# 戦闘
 	"shoot": [
 		{"t": 0.0, "dur": 0.07, "f": [1500.0, 650.0], "wave": "square", "amp": 0.1, "decay": 0.03},
 	],

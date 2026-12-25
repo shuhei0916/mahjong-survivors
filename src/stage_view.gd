@@ -1,9 +1,9 @@
 class_name StageView
 extends Control
-## ウェーブを描画し、WASD／矢印キーの入力でプレイヤーを動かす。Brotato の戦闘画面を参考にする。
-## 決着したら（Brotato に倣い）敵を消して見出しを出し、END_DELAY 秒の演出のあとに finished を出す。演出の間も描画は続ける。
+## ランを描画し、WASD／矢印キーの入力でプレイヤーを動かす。下に並べた手牌の牌をクリックすると捨てる。
+## 決着したら敵を消して見出しを出し、END_DELAY 秒の演出のあとに finished を出す。演出の間も描画は続ける。
 ## F3 でデバッグ表示（湧き方のグラフと敵の内訳）を切り替える。
-## アリーナは画面の高さいっぱいに拡大縮小して中央に描き、その上に HUD（左上の HP・EXP バー、上部のルートと残り時間）を重ねる。
+## アリーナは画面の高さいっぱいに拡大縮小して中央に描き、その上に HUD（左上の HP・EXP バー、上部の経過時間）を重ねる。
 
 signal finished(stage: Stage)
 
@@ -42,14 +42,28 @@ const COLOR_BAR_BACK := Color("2a2b30")
 const COLOR_TEXT := Color.WHITE
 const COLOR_CRIT := Color("ffd23f")
 ## 落ちている牌の高さ（アリーナの座標）
-const DROP_HEIGHT := 34.0
+const DROP_HEIGHT := 48.0
 ## 左上の HP・EXP バーの大きさ
 const BAR_SIZE := Vector2(260, 26)
-## 下の中央に出す手牌の、牌の大きさ・武器のバーの間隔と高さ・画面の下に空ける高さ（バーを含む）
-const HAND_TILE := Vector2(33, 44)
+## 下の中央に出す手牌の、牌の大きさ・ツモった牌を離す幅・武器のバーの間隔と高さ・画面の下に空ける高さ（バーを含む）
+const HAND_TILE := Vector2(50, 68)
+const DRAWN_GAP := 18.0
 const WEAPON_BAR_GAP := 10.0
 const WEAPON_BAR_HEIGHT := 6.0
-const HAND_AREA_HEIGHT := 66.0
+const HAND_AREA_HEIGHT := 112.0
+## カーソルを重ねた牌が浮く高さ
+const HOVER_LIFT := 8.0
+## 組の印の色（左の組から順に4つ）と太さ、印の下に出すセットボーナスの文字の大きさ
+const GROUP_COLORS: Array[Color] = [Color("7ee07e"), Color("5fb8ff"), Color("ff9d5c"), Color("d48cff")]
+const MARK_HEIGHT := 4.0
+const CAPTION_SIZE := 13
+const HAND_TEXT_SIZE := 18
+const CLOCK_SIZE := 40
+const COLOR_HAND_BACK := Color("14151a")
+const COLOR_HIGHLIGHT := Color("f2c14e")
+const COLOR_BREAK := Color("ff6b6b")
+## 捨てるまで拾えない間、落ちている牌に重ねる影
+const COLOR_DROP_SHADE := Color(0.07, 0.07, 0.09, 0.6)
 ## 武器を撃ったときにバーと銃口が光る秒数
 const FLASH_TIME := 0.25
 ## ダメージの数値が浮いている秒数と、その間に上がる高さ
@@ -64,15 +78,14 @@ const COLOR_CLEAR := Color("ffe680")
 const COLOR_FAILED := Color("ff6b6b")
 
 var stage: Stage
-## ウェーブ中のEXPを足したレベルを出すための、ウェーブ開始時のレベル
-var level: PlayerLevel
-## 下の中央に表示する手牌。null なら出さない
-var hand: TileHand
-## ウェーブで起きた出来事の効果音を鳴らす先。null なら鳴らさない
+## ランで起きた出来事の効果音を鳴らす先。null なら鳴らさない
 var sound: SoundPlayer
 ## F3 で切り替えるデバッグ表示
 var debug_visible := false
-var _route_bar: RouteBar
+## カーソルを重ねている手牌の牌の位置。なければ TileHand.NONE
+var _hovered := TileHand.NONE
+## 手牌から求めた表示の内容（牌ごとの組の番号、組の並び、完成の文字）と、求めたときの手牌。牌が動くまで使い回す
+var _shown := {"tiles": null, "ids": [], "melds": [], "complete": ""}
 ## 浮いているダメージの数値: {position（アリーナの座標）, text, crit, age}
 var _damage_numbers: Array[Dictionary] = []
 ## 撃ったときの光: {slot, suit, direction, age}
@@ -89,26 +102,21 @@ var _finished_emitted := false
 func _init() -> void:
 	# 牌の絵は縮小して描くので、ミップマップを使って粗くならないようにする
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_route_bar = RouteBar.new()
-	_route_bar.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	add_child(_route_bar)
+	mouse_exited.connect(_set_hovered.bind(TileHand.NONE))
 	_ground = _make_ground()
 
 
-func start(p_stage: Stage, p_level: PlayerLevel = null, p_hand: TileHand = null) -> void:
+func start(p_stage: Stage) -> void:
 	stage = p_stage
-	hand = p_hand
+	_set_hovered(TileHand.NONE)
 	_flashes.clear()
-	level = p_level if p_level != null else PlayerLevel.new()
 	_damage_numbers.clear()
 	_end_time = -1.0
 	_finished_emitted = false
-	_route_bar.current = stage.number
-	_route_bar.time_left = stage.duration
 	queue_redraw()
 
 
-## 進行中のウェーブを止める（ウェーブの合間の画面に移るとき）。
+## 進行中のランを止める（結果の画面に移るとき）。
 func stop() -> void:
 	stage = null
 
@@ -122,7 +130,6 @@ func _physics_process(delta: float) -> void:
 			_facing = direction.normalized()
 		stage.step(delta, direction)
 		_play_sounds()
-		_route_bar.time_left = stage.duration - stage.time
 		if stage.state != Stage.State.PLAYING:
 			_end_time = 0.0
 	else:
@@ -147,7 +154,7 @@ func _play_sounds() -> void:
 func ending_text() -> String:
 	if stage == null or _end_time < 0.0:
 		return ""
-	return "ウェーブクリア！" if stage.state == Stage.State.CLEARED else "力尽きた…"
+	return "生き延びた！" if stage.state == Stage.State.CLEARED else "力尽きた…"
 
 
 func _update_flashes(delta: float) -> void:
@@ -194,16 +201,15 @@ func debug_lines() -> Array[String]:
 	for kind in counts:
 		alive.append("%s %d" % [KIND_LABELS[kind], counts[kind]])
 	var weights := PackedStringArray()
-	var kind_weights := Stage.kind_weights(stage.number)
+	var kind_weights := Stage.kind_weights(stage.time)
 	for kind in kind_weights:
 		weights.append("%s %.2f" % [KIND_LABELS[kind], kind_weights[kind]])
 	return [
-		"デバッグ（F3）　ウェーブ %d　%.1f / %.0f 秒" % [stage.number, stage.time, stage.duration],
+		"デバッグ（F3）　%.1f / %.0f 秒" % [stage.time, stage.duration],
 		"毎秒の湧く数 %.2f（始め %.2f → 終わり %.2f）" % [stage.spawn_rate(stage.time), stage.spawn_rate(0.0), stage.spawn_rate(stage.duration)],
-		"湧いた数 %d（予定 %.1f / ウェーブ全体 %.1f）" % [stage.spawned, stage.expected_spawns(stage.time), stage.expected_spawns(stage.duration)],
+		"湧いた数 %d（予定 %.1f / ラン全体 %.1f）" % [stage.spawned, stage.expected_spawns(stage.time), stage.expected_spawns(stage.duration)],
 		"画面上の敵 %d（%s）" % [stage.enemies.size(), "　".join(alive)],
 		"種類の重み %s" % "　".join(weights),
-		"湧く数の倍率 ×%.2f（ウェーブ1が基準）" % Stage.count_multiplier(stage.number),
 	]
 
 
@@ -224,23 +230,105 @@ func _input_direction() -> Vector2:
 ## アリーナを描ける領域。上の HUD はアリーナに重ねるが、手牌は敵を隠さないよう下に場所を空ける
 func _arena_area() -> Rect2:
 	var area := Rect2(Vector2.ONE * MARGIN, size - Vector2.ONE * MARGIN * 2.0)
-	if hand != null:
+	if stage != null and stage.hand != null:
 		area.size.y -= HAND_AREA_HEIGHT - MARGIN
 	return area
 
 
-## 手牌の index 番目の牌を描く場所。完成した14枚が中央に来る幅で並べる。
+func _hand_width() -> float:
+	return HAND_TILE.x * TileHand.COMPLETE_SIZE + DRAWN_GAP
+
+
+## 手牌の index 番目の牌を描く場所。ツモった牌（14枚目）は少し離す。
 func hand_tile_rect(index: int) -> Rect2:
-	var left := (size.x - HAND_TILE.x * TileHand.COMPLETE_SIZE) / 2.0
+	var left := (size.x - _hand_width()) / 2.0 + (DRAWN_GAP if index >= TileHand.HAND_SIZE else 0.0)
 	return Rect2(Vector2(left + HAND_TILE.x * index, size.y - HAND_AREA_HEIGHT + 6.0), HAND_TILE)
+
+
+## position にある手牌の牌の位置。なければ TileHand.NONE。
+func _tile_at(position: Vector2) -> int:
+	if stage != null and stage.hand != null:
+		for i in stage.hand.tiles.size():
+			if hand_tile_rect(i).has_point(position):
+				return i
+	return TileHand.NONE
+
+
+## 戦いながら操作するので、離すのを待たず、押した瞬間に捨てる。
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_set_hovered(_tile_at(event.position))
+	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or _hovered == TileHand.NONE:
+		return
+	if stage.discard(_hovered):
+		_set_hovered(_tile_at(event.position))
+	elif sound != null:
+		sound.play("deny")
+
+
+func _set_hovered(index: int) -> void:
+	_hovered = index
+	queue_redraw()
+
+
+## index 番目の牌を捨てたとき、今より組が増えるか完成するなら 1、減るか完成が崩れるなら -1、変わらなければ 0。
+func discard_result(index: int) -> int:
+	var after := TileHand.new()
+	after.deal(stage.hand.tiles)
+	if not after.discard(index):
+		return 0
+	return signi(_progress(after) - _progress(stage.hand.active()))
+
+
+func _progress(hand: TileHand) -> int:
+	return hand.melds().size() + (1 if hand.is_complete() else 0)
+
+
+## カーソルを重ねた牌の、名前・効果・捨てたときの変化。重ねていなければ ""。
+func hover_text() -> String:
+	if stage == null or stage.hand == null or _hovered == TileHand.NONE or _hovered >= stage.hand.tiles.size():
+		return ""
+	var tile := stage.hand.tiles[_hovered]
+	var parts := PackedStringArray([Tile.label(tile), EffectRow.short_text(HandBuffs.tile_effect(tile))])
+	match discard_result(_hovered):
+		1:
+			parts.append("捨てると組ができる")
+		-1:
+			parts.append("捨てると組が崩れる")
+	return "　".join(parts)
+
+
+## 完成していれば、役と倍率。
+func complete_text() -> String:
+	_refresh_shown()
+	return _shown["complete"]
+
+
+func _refresh_shown() -> void:
+	if _shown["tiles"] == stage.hand.tiles:
+		return
+	# ツモった牌は離れているので、隣り合っていても組の印は付けない
+	var held := TileHand.new()
+	held.deal(stage.hand.tiles.slice(0, TileHand.HAND_SIZE))
+	var active := stage.hand.active()
+	var names := PackedStringArray(Yaku.list(active).map(func(y: Dictionary): return "%s %d翻" % [y["name"], y["han"]]))
+	_shown = {
+		"tiles": stage.hand.tiles.duplicate(), "ids": held.group_ids(), "melds": held.melds(),
+		"complete": "" if names.is_empty() else "完成！　%s　→　すべてのバフ ×%.1f" % ["・".join(names), Yaku.multiplier(active)],
+	}
+
+
+## 秒数を「1:05」の形にする。
+static func clock_text(seconds: float) -> String:
+	return "%d:%02d" % [int(seconds) / 60, int(seconds) % 60]
 
 
 ## 武器の溜まり具合のバーを描く場所。手牌のすぐ下に、手牌の幅で並べる。
 func weapon_bar_rect(index: int) -> Rect2:
 	var count := Weapon.START.size()
 	var first := hand_tile_rect(0)
-	var width := (HAND_TILE.x * TileHand.COMPLETE_SIZE - WEAPON_BAR_GAP * (count - 1)) / count
-	return Rect2(first.position.x + (width + WEAPON_BAR_GAP) * index, first.end.y + 5.0, width, WEAPON_BAR_HEIGHT)
+	var width := (_hand_width() - WEAPON_BAR_GAP * (count - 1)) / count
+	return Rect2(first.position.x + (width + WEAPON_BAR_GAP) * index, size.y - WEAPON_BAR_HEIGHT - 5.0, width, WEAPON_BAR_HEIGHT)
 
 
 func _view_scale() -> float:
@@ -284,7 +372,10 @@ func _draw() -> void:
 	_draw_range(player, stage.longest_range() * view_scale, arena)
 	for drop in stage.drops:
 		var drop_size := Vector2(TileFace.ASPECT, 1.0) * DROP_HEIGHT * view_scale
-		TileFace.draw(self, Rect2(to_screen(drop.position) - drop_size / 2.0, drop_size), drop.tile)
+		var drop_rect := Rect2(to_screen(drop.position) - drop_size / 2.0, drop_size)
+		TileFace.draw(self, drop_rect, drop.tile)
+		if stage.hand != null and not stage.hand.can_draw():
+			draw_rect(drop_rect.grow(1.5), COLOR_DROP_SHADE)
 	for enemy in stage.enemies:
 		_draw_enemy(enemy, view_scale)
 	_draw_despawned(view_scale)
@@ -302,7 +393,7 @@ func _draw() -> void:
 		draw_circle(tip, Stage.PROJECTILE_RADIUS * view_scale, PROJECTILE_COLORS[projectile.suit])
 	_draw_damage_numbers()
 	_draw_hud()
-	if hand != null:
+	if stage.hand != null:
 		_draw_hand()
 	if debug_visible:
 		_draw_debug()
@@ -355,12 +446,42 @@ func _draw_muzzles(center: Vector2, view_scale: float) -> void:
 		draw_arc(center, (Stage.PLAYER_RADIUS + 14.0 - 8.0 * strength) * view_scale, angle - 0.6, angle + 0.6, 12, color, 5.0 * view_scale)
 
 
-## 下の中央に手牌を並べる。その下のバーは武器ごとに次に撃つまでの溜まり具合で、撃つと光る。
+## 下の中央に手牌を並べ、組の印とセットボーナスを付ける。いちばん下のバーは武器ごとに次に撃つまでの溜まり具合で、撃つと光る。
 func _draw_hand() -> void:
-	draw_rect(hand_tile_rect(0).merge(hand_tile_rect(TileHand.COMPLETE_SIZE - 1)).grow(3.0), COLOR_BAR_BACK)
-	for i in hand.tiles.size():
-		if hand.tiles[i] != TileHand.NONE:
-			TileFace.draw(self, hand_tile_rect(i).grow(-1.5), hand.tiles[i])
+	_refresh_shown()
+	var font := ThemeDB.fallback_font
+	var tiles := stage.hand.tiles
+	draw_rect(hand_tile_rect(0).merge(hand_tile_rect(TileHand.COMPLETE_SIZE - 1)).grow(4.0), COLOR_HAND_BACK)
+	for i in tiles.size():
+		if tiles[i] == TileHand.NONE:
+			continue
+		var rect := hand_tile_rect(i)
+		if i == _hovered:
+			rect.position.y -= HOVER_LIFT
+		TileFace.draw(self, rect.grow(-2.0), tiles[i])
+		if i == _hovered and stage.hand.has_drawn():
+			draw_rect(rect, COLOR_BREAK if discard_result(i) < 0 else COLOR_HIGHLIGHT, false, 3.0)
+		elif i >= TileHand.HAND_SIZE:
+			draw_rect(rect, COLOR_HIGHLIGHT, false, 2.0)
+	var ids: Array = _shown["ids"]
+	for i in ids.size():
+		if ids[i] == TileHand.NONE or ids[i] == TileHand.PAIR:
+			continue
+		var rect := hand_tile_rect(i)
+		var color := GROUP_COLORS[ids[i]]
+		draw_rect(Rect2(rect.position.x, rect.end.y + 2.0, rect.size.x, MARK_HEIGHT), color)
+		if i > 0 and i + 1 < ids.size() and ids[i - 1] == ids[i] and ids[i + 1] == ids[i]:
+			draw_string(font, Vector2(rect.position.x - rect.size.x, rect.end.y + MARK_HEIGHT + CAPTION_SIZE + 2.0),
+				EffectRow.short_text(HandBuffs.set_bonus(_shown["melds"][ids[i]])), HORIZONTAL_ALIGNMENT_CENTER, rect.size.x * 3.0, CAPTION_SIZE, color)
+	var text := hover_text()
+	var text_color := COLOR_TEXT
+	if text == "":
+		text = _shown["complete"]
+		text_color = COLOR_HIGHLIGHT
+	if text != "":
+		var baseline := Vector2(0, hand_tile_rect(0).position.y - HOVER_LIFT - 10.0)
+		draw_string_outline(font, baseline, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, HAND_TEXT_SIZE, 6, COLOR_OUTLINE)
+		draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_CENTER, size.x, HAND_TEXT_SIZE, text_color)
 	for i in stage.weapons.size():
 		var slot: int = stage.weapons[i]["slot"]
 		if slot < 0:
@@ -473,14 +594,17 @@ func _draw_hud() -> void:
 	var top_left := Vector2(20, 16)
 	_draw_big_bar(top_left, stage.player_hp / stage.player_max_hp, COLOR_HP,
 		"%d / %d" % [ceili(stage.player_hp), ceili(stage.player_max_hp)], HORIZONTAL_ALIGNMENT_CENTER)
-	var preview := level.preview(stage.exp)
+	var preview := PlayerLevel.new().preview(stage.exp)
 	_draw_big_bar(top_left + Vector2(0, BAR_SIZE.y + 8), preview["ratio"], COLOR_EXP,
 		"LV.%d" % preview["level"], HORIZONTAL_ALIGNMENT_RIGHT)
 	var font := ThemeDB.fallback_font
 	var text_pos := top_left + Vector2(2, BAR_SIZE.y * 2 + 40)
-	var text := "撃破 %d　牌 %d" % [stage.kills, stage.loot.size()]
+	var text := "撃破 %d　山 %d" % [stage.kills, stage.tiles_left()]
 	draw_string_outline(font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 5, COLOR_OUTLINE)
 	draw_string(font, text_pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, COLOR_TEXT)
+	var clock := clock_text(stage.time)
+	draw_string_outline(font, Vector2(0, 50), clock, HORIZONTAL_ALIGNMENT_CENTER, size.x, CLOCK_SIZE, 8, COLOR_OUTLINE)
+	draw_string(font, Vector2(0, 50), clock, HORIZONTAL_ALIGNMENT_CENTER, size.x, CLOCK_SIZE, COLOR_TEXT)
 
 
 ## 黒い枠の付いた太いバー。text はバーの上に重ねて出す。
@@ -495,7 +619,7 @@ func _draw_big_bar(top_left: Vector2, ratio: float, color: Color, text: String, 
 	draw_string(font, text_pos, text, align, BAR_SIZE.x - 16, 17, COLOR_TEXT)
 
 
-## 右上にデバッグ表示を出す。グラフは横軸がウェーブの時間、縦軸が敵の数で、
+## 右上にデバッグ表示を出す。グラフは横軸がランの時間、縦軸が敵の数で、
 ## 予定の湧く数の累計（灰）・実際に湧いた数の累計（黄）・画面上の敵の数（赤）を描く。
 func _draw_debug() -> void:
 	var font := ThemeDB.fallback_font
